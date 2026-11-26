@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../localization/app_localizations.dart';
+import '../models/ai_recommendation.dart';
 import '../models/vehicle.dart';
 import '../theme/app_theme.dart';
 
@@ -25,6 +26,8 @@ class _VehicleFormDialogState extends State<VehicleFormDialog> {
   late final TextEditingController _plateController;
   late final TextEditingController _mileageController;
   late final TextEditingController _fuelController;
+  late final TextEditingController _engineSpecController;
+  String? _selectedVehicleType;
 
   @override
   void initState() {
@@ -50,6 +53,14 @@ class _VehicleFormDialogState extends State<VehicleFormDialog> {
     _fuelController = TextEditingController(
       text: vehicle != null ? vehicle.fuelLevel.toString() : '65',
     );
+    _engineSpecController = TextEditingController(
+      text: vehicle?.engineSpec ?? '',
+    );
+    final rawType = vehicle?.vehicleType?.trim();
+    _selectedVehicleType =
+        (rawType != null && AiRecommendationPresets.vehicleTypes.contains(rawType))
+            ? rawType
+            : null;
   }
 
   @override
@@ -60,6 +71,7 @@ class _VehicleFormDialogState extends State<VehicleFormDialog> {
     _plateController.dispose();
     _mileageController.dispose();
     _fuelController.dispose();
+    _engineSpecController.dispose();
 
     super.dispose();
   }
@@ -120,9 +132,11 @@ class _VehicleFormDialogState extends State<VehicleFormDialog> {
     if (!_formKey.currentState!.validate()) return;
 
     final fuel = int.tryParse(_fuelController.text.trim()) ?? 65;
+    final engineText = _engineSpecController.text.trim();
 
     final vehicle = Vehicle(
       id: widget.vehicle?.id,
+      serverId: widget.vehicle?.serverId,
       name: _nameController.text.trim(),
       brand: _brandController.text.trim(),
       year: int.parse(_yearController.text.trim()),
@@ -133,6 +147,8 @@ class _VehicleFormDialogState extends State<VehicleFormDialog> {
       isPrimary: widget.vehicle?.isPrimary ?? false,
       lastServiceDate: widget.vehicle?.lastServiceDate,
       taxDueDate: widget.vehicle?.taxDueDate,
+      vehicleType: _selectedVehicleType ?? widget.vehicle?.vehicleType,
+      engineSpec: engineText.isNotEmpty ? engineText : null,
       createdAt: widget.vehicle?.createdAt,
       isSynced: widget.vehicle?.isSynced ?? 1,
     );
@@ -291,6 +307,37 @@ class _VehicleFormDialogState extends State<VehicleFormDialog> {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 14),
+                  DropdownButtonFormField<String>(
+                    initialValue: _selectedVehicleType,
+                    isExpanded: true,
+                    decoration: _inputDecoration(
+                      'Jenis Kendaraan (Opsional)',
+                      hint: 'Pilih jenis kendaraan',
+                    ),
+                    items: AiRecommendationPresets.vehicleTypes
+                        .map(
+                          (t) => DropdownMenuItem<String>(
+                            value: t,
+                            child: Text(
+                              t,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 13),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                    onChanged: (val) => setState(() => _selectedVehicleType = val),
+                  ),
+                  const SizedBox(height: 14),
+                  TextFormField(
+                    controller: _engineSpecController,
+                    decoration: _inputDecoration(
+                      'Kapasitas / Spesifikasi Mesin (Opsional)',
+                      hint: 'Contoh: 1500 cc Bensin / 155 cc VVA',
+                    ),
                   ),
                   const SizedBox(height: 22),
                   Row(

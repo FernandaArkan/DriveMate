@@ -10,6 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/schema_helper.php';
 require_once __DIR__ . '/blockchain.php';
 $config = require __DIR__ . '/config.php';
 
@@ -52,6 +53,7 @@ $record = null;
 $vehicle = null;
 $serviceRecord = null;
 $onChainInfo = null;
+$serviceIntegrityValid = null;
 
 // 3. Query document from database
 if ($documentId !== '') {
@@ -63,21 +65,38 @@ if ($documentId !== '') {
         if ($record) {
             $svcId = (int) $record['service_record_id'];
 
-            // Query service record details
-            $stmtSvc = $pdo->prepare('SELECT * FROM public.service_records WHERE id = :id LIMIT 1');
+            // Query service record details (mendukung service_records maupun service_record)
+            $tableService = dm_resolve_service_table($pdo);
+            $stmtSvc = $pdo->prepare("SELECT * FROM public.{$tableService} WHERE id = :id LIMIT 1");
             $stmtSvc->execute(['id' => $svcId]);
-            $serviceRecord = $stmtSvc->fetch();
+            $serviceRecord = $stmtSvc->fetch(PDO::FETCH_ASSOC);
 
+            $serviceIntegrityValid = null;
             if ($serviceRecord) {
-                $vehId = (int) ($serviceRecord['vehicle_id'] ?? $serviceRecord['vehicleId'] ?? 1);
+                $serviceRecord = dm_normalize_service_record($serviceRecord);
+                $vehId = (int) ($serviceRecord['vehicle_id'] ?? 0);
                 $stmtVeh = $pdo->prepare('SELECT * FROM public.vehicles WHERE id = :id LIMIT 1');
                 $stmtVeh->execute(['id' => $vehId]);
-                $vehicle = $stmtVeh->fetch();
+                $vehicle = $stmtVeh->fetch(PDO::FETCH_ASSOC);
+
+                if (trim((string) ($serviceRecord['hash'] ?? '')) !== '') {
+                    $serviceIntegrityValid = dm_verify_service_record_hash($serviceRecord);
+                }
             }
 
             $registeredHash = strtolower(trim((string) $record['document_hash']));
             $dbStatus = strtolower(trim((string) ($record['verification_status'] ?? 'pending')));
             $txHash = $record['transaction_hash'] ?? null;
+
+            // Cek integritas file PDF tersimpan jika tidak ada file unggahan
+            $storedPdfTampered = false;
+            $storedPdfPath = (string) ($record['pdf_path'] ?? (__DIR__ . '/storage/pdf/' . $documentId . '.pdf'));
+            if (!$hasUploadedFile && is_file($storedPdfPath)) {
+                $diskHash = strtolower(hash_file('sha256', $storedPdfPath) ?: '');
+                if ($diskHash !== '' && $diskHash !== $registeredHash) {
+                    $storedPdfTampered = true;
+                }
+            }
 
             // 4. Query Smart Contract via BlockchainService
             $blockchain = new BlockchainService($config);
@@ -91,9 +110,22 @@ if ($documentId !== '') {
                     $statusDesc = 'Berkas PDF yang diunggah telah dimodifikasi atau rusak! Hash SHA-256 berkas tidak cocok dengan catatan yang sah.';
                     $statusBadgeClass = 'badge-danger';
                     $statusIcon = '⚠️';
+                    $fileMatch = false;
                 } else {
                     $fileMatch = true;
                 }
+            } elseif ($storedPdfTampered) {
+                $state = 'HASH_MISMATCH';
+                $statusTitle = 'Integritas Gagal: Berkas PDF Berubah';
+                $statusDesc = 'Berkas PDF di penyimpanan server tidak cocok dengan hash SHA-256 yang terdaftar.';
+                $statusBadgeClass = 'badge-danger';
+                $statusIcon = '⚠️';
+            } elseif ($serviceIntegrityValid === false) {
+                $state = 'HASH_MISMATCH';
+                $statusTitle = 'Integritas Gagal: Data Servis Berubah';
+                $statusDesc = 'Data riwayat servis pada database telah berubah dan tidak cocok dengan hash SHA-256 yang tercatat.';
+                $statusBadgeClass = 'badge-danger';
+                $statusIcon = '⚠️';
             }
 
             if ($state !== 'HASH_MISMATCH') {
@@ -104,17 +136,22 @@ if ($documentId !== '') {
                     $statusBadgeClass = 'badge-warning';
                     $statusIcon = '📡';
                 } elseif ($onChainInfo['status'] === 'unconfigured') {
-                    // Smart contract pending configuration
                     if ($dbStatus === 'failed') {
                         $state = 'TRANSACTION_FAILED';
                         $statusTitle = 'Pencatatan Blockchain Dibatalkan';
                         $statusDesc = 'Transaksi pencatatan dokumen ke smart contract dibatalkan atau mengalami kegagalan.';
                         $statusBadgeClass = 'badge-danger';
                         $statusIcon = '❌';
+                    } elseif ($fileMatch === true) {
+                        $state = 'PENDING_CONFIRMATION';
+                        $statusTitle = 'Integritas PDF Cocok (Menunggu On-Chain)';
+                        $statusDesc = 'Hash SHA-256 berkas PDF cocok 100% dengan arsip DriveMate. Smart contract on-chain belum dikonfigurasi pada environment ini.';
+                        $statusBadgeClass = 'badge-pending';
+                        $statusIcon = '⏳';
                     } else {
                         $state = 'PENDING_CONFIRMATION';
                         $statusTitle = 'Menunggu Konfirmasi Jaringan';
-                        $statusDesc = 'Dokumen telah diterbitkan secara sah dan sedang menunggu konfirmasi pencatatan blok pada jaringan blockchain.';
+                        $statusDesc = 'Dokumen telah diterbitkan secara sah dengan hash SHA-256 terdaftar dan menunggu konfirmasi jaringan blockchain.';
                         $statusBadgeClass = 'badge-pending';
                         $statusIcon = '⏳';
                     }
@@ -180,6 +217,7 @@ if ($wantsJson) {
             'registered_hash' => $record['document_hash'] ?? null,
             'uploaded_hash' => $uploadedHash,
             'is_hash_match' => ($hasUploadedFile ? ($uploadedHash === strtolower($record['document_hash'] ?? '')) : null),
+            'service_record_integrity_valid' => $serviceIntegrityValid,
             'verification_status' => $record['verification_status'] ?? null,
             'transaction_hash' => $record['transaction_hash'] ?? null,
             'network_name' => $record['network_name'] ?? $config['blockchain_network_name'],

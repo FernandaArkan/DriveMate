@@ -12,6 +12,8 @@ class BlockchainDocumentService {
   /// Generate or retrieve an existing PDF service record document with blockchain anchoring
   Future<ApiResponse<BlockchainDocument>> generatePdfDocument({
     required int serviceRecordId,
+    int? localServiceRecordId,
+    String? recordHash,
     int? vehicleId,
     int? userId,
     bool forceRegenerate = false,
@@ -22,6 +24,12 @@ class BlockchainDocumentService {
         'service_record_id': serviceRecordId,
         'force_regenerate': forceRegenerate,
       };
+      if (localServiceRecordId != null && localServiceRecordId > 0) {
+        body['local_service_record_id'] = localServiceRecordId;
+      }
+      if (recordHash != null && recordHash.trim().isNotEmpty) {
+        body['record_hash'] = recordHash.trim();
+      }
       if (vehicleId != null) {
         body['vehicle_id'] = vehicleId;
       }

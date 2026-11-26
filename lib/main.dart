@@ -18,6 +18,7 @@ import 'services/currency_service.dart';
 import 'services/language_service.dart';
 import 'services/notification_service.dart';
 import 'services/security_service.dart';
+import 'services/sync_service.dart';
 import 'services/timezone_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/app_lock_overlay.dart';
@@ -33,6 +34,7 @@ void main() async {
   await TimeZoneService.instance.init();
   initPlatformDatabase();
   await UserRepository.instance.initSession();
+  SyncService.instance.init();
   await SecurityService.instance.init();
   await NotificationService.instance.init();
   NotificationService.instance.onNotificationClick = (payload) {

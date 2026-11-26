@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../models/reminder_item.dart';
+import '../models/service_plan.dart';
 import '../models/service_record.dart';
 import '../models/trip_record.dart';
 import '../models/user_profile.dart';
@@ -42,16 +43,71 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 2,
+      version: 3,
       onCreate: _createDB,
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
-          await db.execute(
-            'ALTER TABLE vehicles ADD COLUMN serverId INTEGER',
-          );
+          await _addColumnIfMissing(db, 'vehicles', 'serverId', 'INTEGER');
+        }
+        if (oldVersion < 3) {
+          await _migrateToV3(db);
         }
       },
+      onOpen: (db) async {
+        await _migrateToV3(db);
+      },
     );
+  }
+
+  Future<void> _addColumnIfMissing(
+    Database db,
+    String table,
+    String column,
+    String definition,
+  ) async {
+    final cols = await db.rawQuery('PRAGMA table_info($table)');
+    final exists = cols.any(
+      (c) => (c['name']?.toString() ?? '').toLowerCase() == column.toLowerCase(),
+    );
+    if (!exists) {
+      await db.execute('ALTER TABLE $table ADD COLUMN $column $definition');
+    }
+  }
+
+  Future<void> _migrateToV3(Database db) async {
+    await _addColumnIfMissing(db, 'vehicles', 'serverId', 'INTEGER');
+    await _addColumnIfMissing(db, 'vehicles', 'vehicleType', 'TEXT');
+    await _addColumnIfMissing(db, 'vehicles', 'engineSpec', 'TEXT');
+
+    await _addColumnIfMissing(db, 'service_records', 'serverId', 'INTEGER');
+    await _addColumnIfMissing(db, 'service_records', 'userId', 'INTEGER');
+    await _addColumnIfMissing(db, 'service_records', 'localVehicleId', 'INTEGER');
+    await _addColumnIfMissing(
+        db, 'service_records', 'isSynced', 'INTEGER NOT NULL DEFAULT 0');
+    await _addColumnIfMissing(
+        db, 'service_records', 'servicePlanId', 'INTEGER');
+
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS service_plans (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        serverId INTEGER,
+        userId INTEGER NOT NULL,
+        vehicleId INTEGER NOT NULL,
+        serverVehicleId INTEGER,
+        category TEXT NOT NULL,
+        subCategory TEXT,
+        productName TEXT NOT NULL,
+        brand TEXT NOT NULL,
+        specifications TEXT,
+        aiDetail TEXT,
+        selectionReason TEXT,
+        status TEXT NOT NULL DEFAULT 'Direncanakan',
+        completedServiceRecordId INTEGER,
+        createdAt TEXT NOT NULL,
+        updatedAt TEXT NOT NULL,
+        isSynced INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
   }
 
   Future<void> _createDB(Database db, int version) async {
@@ -68,6 +124,8 @@ class DatabaseHelper {
         isPrimary INTEGER NOT NULL DEFAULT 0,
         lastServiceDate TEXT,
         taxDueDate TEXT,
+        vehicleType TEXT,
+        engineSpec TEXT,
         createdAt TEXT NOT NULL,
         serverId INTEGER,
         isSynced INTEGER NOT NULL DEFAULT 1
@@ -77,7 +135,10 @@ class DatabaseHelper {
     await db.execute('''
       CREATE TABLE service_records (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
+        serverId INTEGER,
+        userId INTEGER,
         vehicleId INTEGER NOT NULL,
+        localVehicleId INTEGER,
         title TEXT NOT NULL,
         serviceType TEXT NOT NULL,
         date TEXT NOT NULL,
@@ -88,7 +149,31 @@ class DatabaseHelper {
         status TEXT NOT NULL DEFAULT 'Selesai',
         prevHash TEXT NOT NULL,
         hash TEXT NOT NULL,
-        timestamp TEXT NOT NULL
+        timestamp TEXT NOT NULL,
+        isSynced INTEGER NOT NULL DEFAULT 0,
+        servicePlanId INTEGER
+      )
+    ''');
+
+    await db.execute('''
+      CREATE TABLE service_plans (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        serverId INTEGER,
+        userId INTEGER NOT NULL,
+        vehicleId INTEGER NOT NULL,
+        serverVehicleId INTEGER,
+        category TEXT NOT NULL,
+        subCategory TEXT,
+        productName TEXT NOT NULL,
+        brand TEXT NOT NULL,
+        specifications TEXT,
+        aiDetail TEXT,
+        selectionReason TEXT,
+        status TEXT NOT NULL DEFAULT 'Direncanakan',
+        completedServiceRecordId INTEGER,
+        createdAt TEXT NOT NULL,
+        updatedAt TEXT NOT NULL,
+        isSynced INTEGER NOT NULL DEFAULT 0
       )
     ''');
 
@@ -320,18 +405,72 @@ class DatabaseHelper {
     try {
       final remoteList = await ApiService.instance.getVehicles(userId: currentUserId);
       if (remoteList.isNotEmpty) {
+        final existingUserVehicles = userVehicleIds.isEmpty
+            ? <Map<String, dynamic>>[]
+            : List<Map<String, dynamic>>.from(
+                await db.query(
+                  'vehicles',
+                  where: 'id IN (${userVehicleIds.map((_) => '?').join(',')})',
+                  whereArgs: userVehicleIds.map(int.parse).toList(),
+                ) as List,
+              );
+
         for (final rv in remoteList) {
-          if (rv.name.toLowerCase().contains('nmax') || rv.brand.toLowerCase().contains('nmax')) {
+          if (rv.name.toLowerCase().contains('nmax') ||
+              rv.brand.toLowerCase().contains('nmax') ||
+              rv.id == null) {
             continue;
           }
-          final existing = await db.query('vehicles', where: 'id = ?', whereArgs: [rv.id], limit: 1);
-          if ((existing as List).isEmpty) {
-            await db.insert('vehicles', rv.toMap());
-          } else {
-            await db.update('vehicles', rv.toMap(), where: 'id = ?', whereArgs: [rv.id]);
+
+          final remoteServerId = rv.serverId ?? rv.id!;
+          Map<String, dynamic>? matchedRow;
+          for (final row in existingUserVehicles) {
+            final rowServerId = int.tryParse(row['serverId']?.toString() ?? '');
+            final rowId = int.tryParse(row['id']?.toString() ?? '');
+            if (rowServerId == remoteServerId ||
+                (rowServerId == null && rowId == remoteServerId)) {
+              matchedRow = row;
+              break;
+            }
           }
-          if (!userVehicleIds.contains(rv.id.toString())) {
-            userVehicleIds.add(rv.id.toString());
+
+          if (matchedRow != null) {
+            final localId = int.parse(matchedRow['id'].toString());
+            final merged = rv
+                .copyWith(
+                  id: localId,
+                  serverId: remoteServerId,
+                  vehicleType: rv.vehicleType ??
+                      matchedRow['vehicleType']?.toString(),
+                  engineSpec:
+                      rv.engineSpec ?? matchedRow['engineSpec']?.toString(),
+                  isSynced: 1,
+                )
+                .toMap();
+            await db.update('vehicles', merged, where: 'id = ?', whereArgs: [localId]);
+            if (!userVehicleIds.contains(localId.toString())) {
+              userVehicleIds.add(localId.toString());
+            }
+          } else {
+            final idTaken = await db.query(
+              'vehicles',
+              where: 'id = ?',
+              whereArgs: [remoteServerId],
+              limit: 1,
+            );
+            final insertMap = rv
+                .copyWith(
+                  serverId: remoteServerId,
+                  isSynced: 1,
+                )
+                .toMap();
+            if ((idTaken as List).isNotEmpty) {
+              insertMap.remove('id');
+            }
+            final insertedLocalId = await db.insert('vehicles', insertMap) as int;
+            if (!userVehicleIds.contains(insertedLocalId.toString())) {
+              userVehicleIds.add(insertedLocalId.toString());
+            }
           }
         }
         await prefs.setStringList(userVehiclesKey, userVehicleIds);
@@ -684,17 +823,336 @@ Future<int> updateVehicle(Vehicle vehicle, {int? userId}) async {
 
 
   // === SERVICE RECORDS CRUD & BLOCKCHAIN ===
-  Future<List<ServiceRecord>> getServiceRecords({int? vehicleId}) async {
+  Future<List<ServiceRecord>> getServiceRecords({
+    int? vehicleId,
+    int? serverVehicleId,
+    int? userId,
+    bool syncRemote = false,
+  }) async {
     final db = await database;
+
+    if (syncRemote && vehicleId != null && userId != null) {
+      await _pullRemoteServiceRecords(
+        db: db,
+        localVehicleId: vehicleId,
+        serverVehicleId: serverVehicleId,
+        userId: userId,
+      );
+    }
+
     final maps = vehicleId != null
         ? await db.query('service_records', where: 'vehicleId = ?', whereArgs: [vehicleId], orderBy: 'id DESC')
         : await db.query('service_records', orderBy: 'id DESC');
     return (maps as List).map((m) => ServiceRecord.fromMap(Map<String, dynamic>.from(m))).toList();
   }
 
-  Future<int> addServiceRecord(ServiceRecord record) async {
+  Future<void> _pullRemoteServiceRecords({
+    required dynamic db,
+    required int localVehicleId,
+    int? serverVehicleId,
+    required int userId,
+  }) async {
+    try {
+      int? resolvedServerVid = serverVehicleId;
+      if (resolvedServerVid == null || resolvedServerVid < 1) {
+        final vehRows = await db.query(
+          'vehicles',
+          where: 'id = ?',
+          whereArgs: [localVehicleId],
+          limit: 1,
+        ) as List;
+        if (vehRows.isNotEmpty) {
+          resolvedServerVid = int.tryParse(
+            vehRows.first['serverId']?.toString() ?? '',
+          );
+        }
+      }
+      if (resolvedServerVid == null || resolvedServerVid < 1) return;
+
+      final remoteRecords = await ApiService.instance.getServiceRecords(
+        userId: userId,
+        serverVehicleId: resolvedServerVid,
+      );
+      if (remoteRecords.isEmpty) return;
+
+      // Urutkan menaik berdasarkan serverId agar urutan insert SQLite sesuai urutan kronologis rantai hash.
+      remoteRecords.sort(
+        (a, b) => (a.serverId ?? 0).compareTo(b.serverId ?? 0),
+      );
+
+      final localRows = List<Map<String, dynamic>>.from(
+        await db.query(
+          'service_records',
+          where: 'vehicleId = ?',
+          whereArgs: [localVehicleId],
+        ) as List,
+      );
+
+      for (final rr in remoteRecords) {
+        Map<String, dynamic>? matched;
+        for (final lr in localRows) {
+          final lServerId = int.tryParse(lr['serverId']?.toString() ?? '');
+          final lHash = lr['hash']?.toString() ?? '';
+          if ((rr.serverId != null && lServerId == rr.serverId) ||
+              (rr.hash.isNotEmpty && lHash == rr.hash)) {
+            matched = lr;
+            break;
+          }
+        }
+        final matchedPlanId = rr.servicePlanId ??
+            int.tryParse(matched?['servicePlanId']?.toString() ?? '');
+        final localRecMap = rr
+            .copyWith(
+              id: matched != null ? int.tryParse(matched['id']?.toString() ?? '') : null,
+              vehicleId: localVehicleId,
+              userId: userId,
+              isSynced: 1,
+              servicePlanId: matchedPlanId,
+            )
+            .toMap();
+
+        if (matched != null) {
+          await db.update(
+            'service_records',
+            localRecMap,
+            where: 'id = ?',
+            whereArgs: [matched['id']],
+          );
+        } else {
+          localRecMap.remove('id');
+          await db.insert('service_records', localRecMap);
+        }
+      }
+    } catch (e) {
+      debugPrint('Pull remote service records dilewati (offline): $e');
+    }
+  }
+
+  Future<int> addServiceRecord(
+    ServiceRecord record, {
+    Vehicle? vehicle,
+    int? userId,
+  }) async {
     final db = await database;
-    return await db.insert('service_records', record.toMap());
+    final prefs = await SharedPreferences.getInstance();
+    final currentUserId = userId ?? prefs.getInt('active_user_id') ?? 1;
+
+    final map = record
+        .copyWith(
+          userId: record.userId ?? currentUserId,
+          isSynced: 0,
+        )
+        .toMap();
+    final localId = await db.insert('service_records', map) as int;
+
+    if (vehicle != null && record.isCompleted) {
+      try {
+        final saved = record.copyWith(
+          id: localId,
+          userId: currentUserId,
+        );
+        await ensureServiceRecordSynced(
+          saved,
+          vehicle: vehicle,
+          userId: currentUserId,
+        );
+      } catch (e) {
+        debugPrint('addServiceRecord disimpan lokal (offline): $e');
+      }
+    }
+
+    return localId;
+  }
+
+  Future<int> ensureVehicleServerId(
+    Vehicle vehicle, {
+    required int userId,
+    bool forceRefresh = false,
+  }) async {
+    final db = await database;
+    if (!forceRefresh && vehicle.serverId != null && vehicle.serverId! > 0) {
+      return vehicle.serverId!;
+    }
+
+    if (!forceRefresh && vehicle.id != null) {
+      final rows = await db.query(
+        'vehicles',
+        where: 'id = ?',
+        whereArgs: [vehicle.id],
+        limit: 1,
+      ) as List;
+      if (rows.isNotEmpty) {
+        final dbServerId = int.tryParse(rows.first['serverId']?.toString() ?? '');
+        if (dbServerId != null && dbServerId > 0) {
+          return dbServerId;
+        }
+      }
+    }
+
+    // Coba cocokkan dari daftar kendaraan di server berdasarkan plat nomor atau nama
+    final remoteVehicles = await ApiService.instance.getVehicles(userId: userId);
+    for (final rv in remoteVehicles) {
+      final samePlate = rv.plate.trim().toLowerCase() ==
+          vehicle.plate.trim().toLowerCase();
+      final sameName = rv.name.trim().toLowerCase() ==
+              vehicle.name.trim().toLowerCase() &&
+          rv.brand.trim().toLowerCase() == vehicle.brand.trim().toLowerCase();
+      if ((samePlate && vehicle.plate.trim().isNotEmpty) || sameName) {
+        final sid = rv.serverId ?? rv.id;
+        if (sid != null && sid > 0) {
+          if (vehicle.id != null) {
+            await db.update(
+              'vehicles',
+              {'serverId': sid, 'isSynced': 1},
+              where: 'id = ?',
+              whereArgs: [vehicle.id],
+            );
+          }
+          return sid;
+        }
+      }
+    }
+
+    // Jika belum ada di server, daftarkan kendaraan ke PostgreSQL terlebih dahulu
+    final created = await ApiService.instance.addVehicle(
+      vehicle: vehicle,
+      userId: userId,
+    );
+    final createdSid = created.serverId ?? created.id;
+    if (createdSid == null || createdSid < 1) {
+      throw Exception('Gagal mendapatkan serverId kendaraan.');
+    }
+    if (vehicle.id != null) {
+      await db.update(
+        'vehicles',
+        {'serverId': createdSid, 'isSynced': 1},
+        where: 'id = ?',
+        whereArgs: [vehicle.id],
+      );
+    }
+    return createdSid;
+  }
+
+  Future<ServiceRecord> ensureServiceRecordSynced(
+    ServiceRecord record, {
+    required Vehicle vehicle,
+    required int userId,
+    bool forceResync = false,
+  }) async {
+    if (!record.isCompleted) {
+      throw StateError(
+        'Hanya catatan servis berstatus Selesai yang dapat disinkronkan ke Blockchain.',
+      );
+    }
+
+    final db = await database;
+    var serverVehicleId = await ensureVehicleServerId(
+      vehicle,
+      userId: userId,
+    );
+
+    if (!forceResync && record.serverId != null && record.serverId! > 0) {
+      return record;
+    }
+
+    if (!forceResync && record.id != null) {
+      final rows = await db.query(
+        'service_records',
+        where: 'id = ?',
+        whereArgs: [record.id],
+        limit: 1,
+      ) as List;
+      if (rows.isNotEmpty) {
+        final existingSid =
+            int.tryParse(rows.first['serverId']?.toString() ?? '');
+        if (existingSid != null && existingSid > 0) {
+          return record.copyWith(
+            serverId: existingSid,
+            userId: userId,
+            isSynced: 1,
+          );
+        }
+      }
+    }
+
+    ServiceRecord synced;
+    try {
+      synced = await ApiService.instance.createServiceRecord(
+        record: record,
+        userId: userId,
+        serverVehicleId: serverVehicleId,
+      );
+    } catch (e) {
+      if (e.toString().contains('Kendaraan tidak ditemukan')) {
+        serverVehicleId = await ensureVehicleServerId(
+          vehicle,
+          userId: userId,
+          forceRefresh: true,
+        );
+        synced = await ApiService.instance.createServiceRecord(
+          record: record,
+          userId: userId,
+          serverVehicleId: serverVehicleId,
+        );
+      } else {
+        rethrow;
+      }
+    }
+
+    if (record.id != null && synced.serverId != null) {
+      await db.update(
+        'service_records',
+        {
+          'serverId': synced.serverId,
+          'userId': userId,
+          'isSynced': 1,
+        },
+        where: 'id = ?',
+        whereArgs: [record.id],
+      );
+    }
+
+    return synced;
+  }
+
+  Future<int> syncPendingServiceRecords({int? userId}) async {
+    final db = await database;
+    final prefs = await SharedPreferences.getInstance();
+    final currentUserId = userId ?? prefs.getInt('active_user_id') ?? 1;
+
+    final allLocal = List<Map<String, dynamic>>.from(
+      await db.query('service_records') as List,
+    );
+    int syncedCount = 0;
+
+    for (final row in allLocal) {
+      final rec = ServiceRecord.fromMap(row);
+      if (!rec.isCompleted) continue;
+      if (rec.isSynced == 1 && rec.serverId != null && rec.serverId! > 0) {
+        continue;
+      }
+
+      final vehRows = await db.query(
+        'vehicles',
+        where: 'id = ?',
+        whereArgs: [rec.vehicleId],
+        limit: 1,
+      ) as List;
+      if (vehRows.isEmpty) continue;
+      final vehicle = Vehicle.fromMap(Map<String, dynamic>.from(vehRows.first));
+
+      try {
+        await ensureServiceRecordSynced(
+          rec,
+          vehicle: vehicle,
+          userId: rec.userId ?? currentUserId,
+        );
+        syncedCount++;
+      } catch (e) {
+        debugPrint('Sync service_record ${rec.id} tertunda: $e');
+      }
+    }
+    return syncedCount;
   }
 
   Future<bool> verifyBlockchainIntegrity({int? vehicleId}) async {
@@ -730,6 +1188,20 @@ Future<int> updateVehicle(Vehicle vehicle, {int? userId}) async {
 
     if ((maps as List).isEmpty) return true;
 
+    int? serverVehicleId;
+    try {
+      final vehRows = await db.query(
+        'vehicles',
+        where: 'id = ?',
+        whereArgs: [vehicleId],
+        limit: 1,
+      ) as List;
+      if (vehRows.isNotEmpty) {
+        serverVehicleId =
+            int.tryParse(vehRows.first['serverId']?.toString() ?? '');
+      }
+    } catch (_) {}
+
     String expectedPrevHash = ServiceRecord.genesisHash;
     for (int i = 0; i < maps.length; i++) {
       final rec = ServiceRecord.fromMap(Map<String, dynamic>.from(maps[i]));
@@ -747,12 +1219,443 @@ Future<int> updateVehicle(Vehicle vehicle, {int? userId}) async {
       }
 
       // Verifikasi integritas isi blok terhadap hash
-      if (!rec.verifyHash()) {
+      if (!rec.verifyHash(serverVehicleId: serverVehicleId)) {
         return false;
       }
       expectedPrevHash = rec.hash;
     }
     return true;
+  }
+
+  // === SERVICE PLANS (RENCANA SERVIS) ===
+  Future<List<ServicePlan>> getServicePlans({
+    required int userId,
+    int? vehicleId,
+    int? serverVehicleId,
+    bool syncRemote = true,
+  }) async {
+    final db = await database;
+
+    if (syncRemote) {
+      try {
+        final remotePlans = await ApiService.instance.getServicePlans(
+          userId: userId,
+          serverVehicleId: serverVehicleId,
+        );
+        if (remotePlans.isNotEmpty) {
+          final existingRows = List<Map<String, dynamic>>.from(
+            await db.query(
+              'service_plans',
+              where: 'userId = ?',
+              whereArgs: [userId],
+            ) as List,
+          );
+          final userVehicles = await getVehicles(userId: userId);
+
+          for (final rp in remotePlans) {
+            int resolvedLocalVid = rp.vehicleId;
+            bool matchedVehicle = false;
+            for (final v in userVehicles) {
+              if (v.serverId != null &&
+                  (v.serverId == rp.serverVehicleId ||
+                      v.serverId == rp.vehicleId)) {
+                resolvedLocalVid = v.id ?? rp.vehicleId;
+                matchedVehicle = true;
+                break;
+              }
+            }
+            if (!matchedVehicle) {
+              for (final v in userVehicles) {
+                if (v.serverId == null && v.id == rp.vehicleId) {
+                  resolvedLocalVid = v.id ?? rp.vehicleId;
+                  break;
+                }
+              }
+            }
+            if (vehicleId != null &&
+                resolvedLocalVid != vehicleId &&
+                (serverVehicleId == null ||
+                    rp.serverVehicleId != serverVehicleId)) {
+              continue;
+            }
+
+            Map<String, dynamic>? matched;
+            for (final er in existingRows) {
+              final erSid = int.tryParse(er['serverId']?.toString() ?? '');
+              final erLocalId = int.tryParse(er['id']?.toString() ?? '');
+              if ((rp.serverId != null && erSid == rp.serverId) ||
+                  (rp.localId != null &&
+                      erSid == null &&
+                      erLocalId == rp.localId)) {
+                matched = er;
+                break;
+              }
+            }
+
+            final map = rp
+                .copyWith(
+                  id: matched != null
+                      ? int.tryParse(matched['id']?.toString() ?? '')
+                      : null,
+                  vehicleId: vehicleId ?? resolvedLocalVid,
+                  isSynced: 1,
+                )
+                .toMap();
+
+            if (matched != null) {
+              await db.update(
+                'service_plans',
+                map,
+                where: 'id = ?',
+                whereArgs: [matched['id']],
+              );
+            } else {
+              map.remove('id');
+              await db.insert('service_plans', map);
+            }
+          }
+        }
+      } catch (e) {
+        debugPrint('Sinkronisasi service_plans dilewati (offline): $e');
+      }
+    }
+
+    final List<dynamic> maps;
+    if (vehicleId != null) {
+      maps = await db.query(
+        'service_plans',
+        where: 'userId = ? AND vehicleId = ?',
+        whereArgs: [userId, vehicleId],
+        orderBy: 'id DESC',
+      );
+    } else {
+      maps = await db.query(
+        'service_plans',
+        where: 'userId = ?',
+        whereArgs: [userId],
+        orderBy: 'id DESC',
+      );
+    }
+
+    return maps
+        .map((m) => ServicePlan.fromMap(Map<String, dynamic>.from(m)))
+        .toList();
+  }
+
+  Future<ServicePlan> addServicePlan(
+    ServicePlan plan, {
+    Vehicle? vehicle,
+  }) async {
+    final db = await database;
+    final now = DateTime.now().toIso8601String();
+
+    final localPlan = plan.copyWith(
+      status: ServicePlanStatus.planned,
+      serverVehicleId: vehicle?.serverId ?? plan.serverVehicleId,
+      createdAt: plan.createdAt,
+      updatedAt: now,
+      isSynced: 0,
+    );
+
+    final insertMap = localPlan.toMap()..remove('id');
+    final localId = await db.insert('service_plans', insertMap) as int;
+    var saved = localPlan.copyWith(id: localId);
+
+    try {
+      int? resolvedServerVid = saved.serverVehicleId;
+      if ((resolvedServerVid == null || resolvedServerVid < 1) &&
+          vehicle != null) {
+        resolvedServerVid =
+            await ensureVehicleServerId(vehicle, userId: saved.userId);
+      }
+      final remote = await ApiService.instance.createServicePlan(
+        plan: saved,
+        resolvedServerVehicleId: resolvedServerVid,
+      );
+      if (remote.serverId != null) {
+        await db.update(
+          'service_plans',
+          {
+            'serverId': remote.serverId,
+            'serverVehicleId': ?resolvedServerVid,
+            'isSynced': 1,
+          },
+          where: 'id = ?',
+          whereArgs: [localId],
+        );
+        saved = saved.copyWith(
+          serverId: remote.serverId,
+          serverVehicleId: resolvedServerVid ?? saved.serverVehicleId,
+          isSynced: 1,
+        );
+      }
+    } catch (e) {
+      debugPrint('addServicePlan disimpan lokal (offline): $e');
+    }
+
+    return saved;
+  }
+
+  Future<ServiceRecord> completeServicePlan({
+    required ServicePlan plan,
+    required Vehicle vehicle,
+    required String title,
+    required String date,
+    required int mileage,
+    required int cost,
+    required String workshop,
+    String notes = '',
+  }) async {
+    if (plan.isCompleted || plan.completedServiceRecordId != null) {
+      throw StateError('Rencana servis ini sudah diselesaikan sebelumnya.');
+    }
+    if (plan.isCancelled) {
+      throw StateError('Rencana servis yang dibatalkan tidak dapat diselesaikan.');
+    }
+
+    final db = await database;
+    final vehicleId = vehicle.id ?? plan.vehicleId;
+    final existingRecords = await getServiceRecords(vehicleId: vehicleId);
+    final prevHash = existingRecords.isNotEmpty
+        ? existingRecords.first.hash
+        : ServiceRecord.genesisHash;
+
+    final now = DateTime.now();
+    final newRecord = ServiceRecord(
+      userId: plan.userId,
+      vehicleId: vehicleId,
+      title: title.trim(),
+      serviceType: 'Penggantian',
+      date: date,
+      mileage: mileage,
+      workshop: workshop.trim().isEmpty ? 'Bengkel' : workshop.trim(),
+      cost: cost,
+      notes: notes.trim(),
+      status: 'Selesai',
+      prevHash: prevHash,
+      timestamp: now.toIso8601String(),
+      servicePlanId: plan.id,
+    );
+
+    final localSvcId = await db.insert('service_records', newRecord.toMap()) as int;
+    var savedRecord = newRecord.copyWith(id: localSvcId);
+
+    // Perbarui status rencana servis menjadi Selesai (mencegah duplikasi)
+    if (plan.id != null) {
+      await db.update(
+        'service_plans',
+        {
+          'status': ServicePlanStatus.completed,
+          'completedServiceRecordId': localSvcId,
+          'updatedAt': now.toIso8601String(),
+          'isSynced': 0,
+        },
+        where: 'id = ?',
+        whereArgs: [plan.id],
+      );
+    }
+
+    // Sinkronkan service_record dan service_plan ke server jika online
+    try {
+      savedRecord = await ensureServiceRecordSynced(
+        savedRecord,
+        vehicle: vehicle,
+        userId: plan.userId,
+      );
+
+      int? resolvedServerPlanId = plan.serverId;
+      if (resolvedServerPlanId == null || resolvedServerPlanId < 1) {
+        final resolvedServerVid = await ensureVehicleServerId(
+          vehicle,
+          userId: plan.userId,
+        );
+        final remotePlan = await ApiService.instance.createServicePlan(
+          plan: plan,
+          resolvedServerVehicleId: resolvedServerVid,
+        );
+        resolvedServerPlanId = remotePlan.serverId;
+        if (resolvedServerPlanId != null && plan.id != null) {
+          await db.update(
+            'service_plans',
+            {
+              'serverId': resolvedServerPlanId,
+              'serverVehicleId': resolvedServerVid,
+            },
+            where: 'id = ?',
+            whereArgs: [plan.id],
+          );
+        }
+      }
+
+      if (resolvedServerPlanId != null && resolvedServerPlanId > 0) {
+        await ApiService.instance.updateServicePlanStatus(
+          serverPlanId: resolvedServerPlanId,
+          userId: plan.userId,
+          status: ServicePlanStatus.completed,
+          completedServiceRecordId: savedRecord.serverId ?? localSvcId,
+        );
+        if (plan.id != null) {
+          await db.update(
+            'service_plans',
+            {'isSynced': 1},
+            where: 'id = ?',
+            whereArgs: [plan.id],
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('Sinkronisasi penyelesaian rencana servis tertunda (offline): $e');
+    }
+
+    return savedRecord;
+  }
+
+  Future<ServicePlan> cancelServicePlan(ServicePlan plan) async {
+    final db = await database;
+    final now = DateTime.now().toIso8601String();
+    var updated = plan.copyWith(
+      status: ServicePlanStatus.cancelled,
+      updatedAt: now,
+      isSynced: 0,
+    );
+
+    if (plan.id != null) {
+      await db.update(
+        'service_plans',
+        {
+          'status': ServicePlanStatus.cancelled,
+          'updatedAt': now,
+          'isSynced': 0,
+        },
+        where: 'id = ?',
+        whereArgs: [plan.id],
+      );
+    }
+
+    try {
+      if (plan.serverId != null && plan.serverId! > 0) {
+        final remote = await ApiService.instance.updateServicePlanStatus(
+          serverPlanId: plan.serverId!,
+          userId: plan.userId,
+          status: ServicePlanStatus.cancelled,
+        );
+        if (remote != null && plan.id != null) {
+          await db.update(
+            'service_plans',
+            {'isSynced': 1},
+            where: 'id = ?',
+            whereArgs: [plan.id],
+          );
+          updated = updated.copyWith(isSynced: 1);
+        }
+      }
+    } catch (e) {
+      debugPrint('Pembatalan rencana servis disimpan lokal (offline): $e');
+    }
+
+    return updated;
+  }
+
+  Future<int> syncPendingServicePlans({int? userId}) async {
+    final db = await database;
+    final prefs = await SharedPreferences.getInstance();
+    final currentUserId = userId ?? prefs.getInt('active_user_id') ?? 1;
+
+    final rows = List<Map<String, dynamic>>.from(
+      await db.query(
+        'service_plans',
+        where: 'userId = ? AND isSynced = ?',
+        whereArgs: [currentUserId, 0],
+      ) as List,
+    );
+
+    int syncedCount = 0;
+    for (final row in rows) {
+      final plan = ServicePlan.fromMap(row);
+      try {
+        int? resolvedCompletedServerId = plan.completedServiceRecordId;
+        if (plan.isCompleted && plan.completedServiceRecordId != null) {
+          final svcRows = await db.query(
+            'service_records',
+            where: 'id = ?',
+            whereArgs: [plan.completedServiceRecordId],
+            limit: 1,
+          ) as List;
+          if (svcRows.isNotEmpty) {
+            final svcServerId =
+                int.tryParse(svcRows.first['serverId']?.toString() ?? '');
+            if (svcServerId != null && svcServerId > 0) {
+              resolvedCompletedServerId = svcServerId;
+            }
+          }
+        }
+
+        if (plan.serverId == null || plan.serverId! < 1) {
+          final vehRows = await db.query(
+            'vehicles',
+            where: 'id = ?',
+            whereArgs: [plan.vehicleId],
+            limit: 1,
+          ) as List;
+          int? serverVid = plan.serverVehicleId;
+          if ((serverVid == null || serverVid < 1) && vehRows.isNotEmpty) {
+            final veh = Vehicle.fromMap(Map<String, dynamic>.from(vehRows.first));
+            serverVid = await ensureVehicleServerId(veh, userId: currentUserId);
+          }
+          final remote = await ApiService.instance.createServicePlan(
+            plan: plan,
+            resolvedServerVehicleId: serverVid,
+          );
+          if (remote.serverId != null && plan.id != null) {
+            await db.update(
+              'service_plans',
+              {
+                'serverId': remote.serverId,
+                'serverVehicleId': ?serverVid,
+                'isSynced': plan.status == ServicePlanStatus.planned ? 1 : 0,
+              },
+              where: 'id = ?',
+              whereArgs: [plan.id],
+            );
+            if (plan.status != ServicePlanStatus.planned) {
+              await ApiService.instance.updateServicePlanStatus(
+                serverPlanId: remote.serverId!,
+                userId: currentUserId,
+                status: plan.status,
+                completedServiceRecordId: resolvedCompletedServerId,
+              );
+              await db.update(
+                'service_plans',
+                {'isSynced': 1},
+                where: 'id = ?',
+                whereArgs: [plan.id],
+              );
+            }
+            syncedCount++;
+          }
+        } else {
+          await ApiService.instance.updateServicePlanStatus(
+            serverPlanId: plan.serverId!,
+            userId: currentUserId,
+            status: plan.status,
+            completedServiceRecordId: resolvedCompletedServerId,
+          );
+          if (plan.id != null) {
+            await db.update(
+              'service_plans',
+              {'isSynced': 1},
+              where: 'id = ?',
+              whereArgs: [plan.id],
+            );
+          }
+          syncedCount++;
+        }
+      } catch (e) {
+        debugPrint('Sync service_plan ${plan.id} tertunda: $e');
+      }
+    }
+
+    return syncedCount;
   }
   
   // === REMINDERS ===
@@ -837,6 +1740,7 @@ class WebDatabaseAdapter {
     final tableNames = [
       'vehicles',
       'service_records',
+      'service_plans',
       'reminders',
       'trips',
       'user_profile',
@@ -1046,7 +1950,27 @@ class WebDatabaseAdapter {
     var results = List<Map<String, dynamic>>.from(list);
 
     if (where != null && whereArgs != null) {
-      if (where.contains('id = ?')) {
+      if (where.contains('userId = ? AND vehicleId = ?') && whereArgs.length >= 2) {
+        results = results
+            .where((item) =>
+                item['userId'] == whereArgs[0] &&
+                item['vehicleId'] == whereArgs[1])
+            .toList();
+      } else if (where.contains('userId = ? AND isSynced = ?') &&
+          whereArgs.length >= 2) {
+        results = results
+            .where((item) =>
+                item['userId'] == whereArgs[0] &&
+                item['isSynced'] == whereArgs[1])
+            .toList();
+      } else if (where.contains('userId = ?')) {
+        final targetUid = whereArgs.first;
+        results = results.where((item) => item['userId'] == targetUid).toList();
+      } else if (where.contains('id IN (')) {
+        results = results
+            .where((item) => whereArgs.contains(item['id']))
+            .toList();
+      } else if (where.contains('id = ?')) {
         final targetId = whereArgs.first;
         results = results.where((item) => item['id'] == targetId).toList();
       } else if (where.contains('isPrimary = ?')) {

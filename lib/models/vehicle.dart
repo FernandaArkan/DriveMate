@@ -1,4 +1,3 @@
-
 class Vehicle {
   Vehicle({
     this.id,
@@ -13,6 +12,8 @@ class Vehicle {
     this.isPrimary = false,
     this.lastServiceDate,
     this.taxDueDate,
+    this.vehicleType,
+    this.engineSpec,
     this.createdAt,
     this.isSynced = 1,
   });
@@ -29,8 +30,18 @@ class Vehicle {
   bool isPrimary;
   String? lastServiceDate;
   String? taxDueDate;
+  String? vehicleType;
+  String? engineSpec;
   String? createdAt;
   int isSynced;
+
+  bool get hasCompleteRecommendationSpecs {
+    return brand.trim().isNotEmpty &&
+        name.trim().isNotEmpty &&
+        year > 1885 &&
+        (vehicleType != null && vehicleType!.trim().isNotEmpty) &&
+        (engineSpec != null && engineSpec!.trim().isNotEmpty);
+  }
 
   // Format data untuk SQLite.
   Map<String, dynamic> toMap() {
@@ -47,6 +58,8 @@ class Vehicle {
       'isPrimary': isPrimary ? 1 : 0,
       'lastServiceDate': lastServiceDate,
       'taxDueDate': taxDueDate,
+      'vehicleType': vehicleType,
+      'engineSpec': engineSpec,
       'createdAt': createdAt ?? DateTime.now().toIso8601String(),
       'isSynced': isSynced,
     };
@@ -67,6 +80,10 @@ class Vehicle {
       'isPrimary': isPrimary,
       'lastServiceDate': _toApiDate(lastServiceDate),
       'taxDueDate': _toApiDate(taxDueDate),
+      if (vehicleType != null && vehicleType!.trim().isNotEmpty)
+        'vehicleType': vehicleType!.trim(),
+      if (engineSpec != null && engineSpec!.trim().isNotEmpty)
+        'engineSpec': engineSpec!.trim(),
     };
   }
 
@@ -84,8 +101,6 @@ class Vehicle {
       return '${parsed.year}-$month-$day';
     }
 
-    // Tanggal dengan format seperti "05 Jan 2025"
-    // belum dikonversi otomatis di sini.
     return value;
   }
 
@@ -105,6 +120,11 @@ class Vehicle {
       return text == 'true' || text == '1';
     }
 
+    String? cleanOptional(dynamic val) {
+      final str = val?.toString().trim();
+      return (str == null || str.isEmpty || str == 'null') ? null : str;
+    }
+
     return Vehicle(
       id: map['id'] == null ? null : toInt(map['id'], 0),
       serverId: map['serverId'] == null ? null : toInt(map['serverId'], 0),
@@ -117,17 +137,18 @@ class Vehicle {
       status: map['status']?.toString() ?? 'Aktif',
       isPrimary: toBool(map['isPrimary'] ?? map['is_primary']),
       lastServiceDate:
-          (map['lastServiceDate'] ?? map['last_service_date'])?.toString(),
-      taxDueDate:
-          (map['taxDueDate'] ?? map['tax_due_date'])?.toString(),
-      createdAt:
-          (map['createdAt'] ?? map['created_at'])?.toString(),
+          cleanOptional(map['lastServiceDate'] ?? map['last_service_date']),
+      taxDueDate: cleanOptional(map['taxDueDate'] ?? map['tax_due_date']),
+      vehicleType: cleanOptional(map['vehicleType'] ?? map['vehicle_type']),
+      engineSpec: cleanOptional(map['engineSpec'] ?? map['engine_spec']),
+      createdAt: cleanOptional(map['createdAt'] ?? map['created_at']),
       isSynced: toInt(map['isSynced'] ?? map['is_synced'], 1),
     );
   }
 
   Vehicle copyWith({
     int? id,
+    int? serverId,
     String? name,
     String? brand,
     int? year,
@@ -138,11 +159,14 @@ class Vehicle {
     bool? isPrimary,
     String? lastServiceDate,
     String? taxDueDate,
+    String? vehicleType,
+    String? engineSpec,
     String? createdAt,
     int? isSynced,
   }) {
     return Vehicle(
       id: id ?? this.id,
+      serverId: serverId ?? this.serverId,
       name: name ?? this.name,
       brand: brand ?? this.brand,
       year: year ?? this.year,
@@ -153,6 +177,8 @@ class Vehicle {
       isPrimary: isPrimary ?? this.isPrimary,
       lastServiceDate: lastServiceDate ?? this.lastServiceDate,
       taxDueDate: taxDueDate ?? this.taxDueDate,
+      vehicleType: vehicleType ?? this.vehicleType,
+      engineSpec: engineSpec ?? this.engineSpec,
       createdAt: createdAt ?? this.createdAt,
       isSynced: isSynced ?? this.isSynced,
     );

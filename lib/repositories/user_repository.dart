@@ -111,11 +111,14 @@ class UserRepository extends ChangeNotifier {
       if (_currentUser == null) {
         _isLoggedIn = false;
         await prefs.setBool(_keyIsLoggedIn, false);
+        await prefs.remove('active_user_id');
 
         debugPrint(
           '[SESSION DEBUG] K: profil tidak ditemukan, '
           'status login dinonaktifkan',
         );
+      } else {
+        await prefs.setInt('active_user_id', _currentUser!.id);
       }
     } catch (e, stackTrace) {
       debugPrint('[SESSION DEBUG] ERROR: $e');
@@ -227,6 +230,7 @@ class UserRepository extends ChangeNotifier {
           final prefs = await SharedPreferences.getInstance();
           await prefs.setBool(_keyIsLoggedIn, true);
           await prefs.setString(_keyUserEmail, user.email);
+          await prefs.setInt('active_user_id', user.id);
 
           _currentUser = user;
           _isLoggedIn = true;
@@ -267,6 +271,7 @@ class UserRepository extends ChangeNotifier {
 
           await prefs.setBool(_keyIsLoggedIn, true);
           await prefs.setString(_keyUserEmail, user.email);
+          await prefs.setInt('active_user_id', user.id);
 
           _currentUser = user;
           _isLoggedIn = true;
@@ -366,6 +371,7 @@ class UserRepository extends ChangeNotifier {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setBool(_keyIsLoggedIn, true);
         await prefs.setString(_keyUserEmail, newUser.email);
+        await prefs.setInt('active_user_id', newUser.id);
 
         _currentUser = newUser;
         _isLoggedIn = true;
@@ -433,6 +439,7 @@ class UserRepository extends ChangeNotifier {
 
       await prefs.setBool(_keyIsLoggedIn, false);
       await prefs.setString(_keyUserEmail, andi.email);
+      await prefs.setInt('active_user_id', andi.id);
 
       _currentUser = andi;
       _isLoggedIn = false;
@@ -450,6 +457,7 @@ class UserRepository extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
 
       await prefs.setBool(_keyIsLoggedIn, false);
+      await prefs.remove('active_user_id');
       _isLoggedIn = false;
 
       SecurityService.instance.unlock();

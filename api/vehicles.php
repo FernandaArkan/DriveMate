@@ -11,9 +11,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 
 require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/schema_helper.php';
 
 try {
     $method = $_SERVER['REQUEST_METHOD'];
+    $vehicleCols = dm_ensure_vehicle_spec_columns($pdo);
+    $hasVehicleType = in_array('vehicle_type', $vehicleCols, true);
+    $hasEngineSpec = in_array('engine_spec', $vehicleCols, true);
 
     // GET: mengambil daftar kendaraan berdasarkan user_id
     if ($method === 'GET') {
@@ -28,8 +32,16 @@ try {
             exit;
         }
 
+        $extraSelect = '';
+        if ($hasVehicleType) {
+            $extraSelect .= ",\n                vehicle_type";
+        }
+        if ($hasEngineSpec) {
+            $extraSelect .= ",\n                engine_spec";
+        }
+
         $stmt = $pdo->prepare(
-            'SELECT
+            "SELECT
                 id,
                 user_id,
                 name,
@@ -44,10 +56,10 @@ try {
                 last_service_date,
                 tax_due_date,
                 is_synced,
-                created_at
+                created_at{$extraSelect}
              FROM public.vehicles
              WHERE user_id = :user_id
-             ORDER BY is_primary DESC, id ASC'
+             ORDER BY is_primary DESC, id ASC"
         );
 
         $stmt->execute(['user_id' => $userId]);
@@ -74,6 +86,10 @@ try {
                 'last_service_date' => $row['last_service_date'],
                 'taxDueDate' => $row['tax_due_date'],
                 'tax_due_date' => $row['tax_due_date'],
+                'vehicleType' => $row['vehicle_type'] ?? null,
+                'vehicle_type' => $row['vehicle_type'] ?? null,
+                'engineSpec' => $row['engine_spec'] ?? null,
+                'engine_spec' => $row['engine_spec'] ?? null,
                 'isSynced' => (int) $row['is_synced'],
                 'is_synced' => (int) $row['is_synced'],
                 'createdAt' => $row['created_at'],
@@ -126,6 +142,9 @@ try {
                     $isPrimary = !empty($v['isPrimary']) || !empty($v['is_primary']);
                     $lastService = $v['lastServiceDate'] ?? $v['last_service_date'] ?? null;
                     $taxDue = $v['taxDueDate'] ?? $v['tax_due_date'] ?? null;
+                    $model = trim((string) ($v['model'] ?? $name));
+                    $vehicleType = trim((string) ($v['vehicleType'] ?? $v['vehicle_type'] ?? ''));
+                    $engineSpec = trim((string) ($v['engineSpec'] ?? $v['engine_spec'] ?? ''));
 
                     if ($name === '') continue;
 
@@ -143,17 +162,24 @@ try {
                     }
 
                     if ($exists) {
-                        $stmt = $pdo->prepare(
-                            'UPDATE public.vehicles
-                             SET name = :name, brand = :brand, plate_number = :plate, year = :year,
-                                 mileage = :mileage, fuel_level = :fuel, status = :status,
-                                 is_primary = :is_pri, last_service_date = :last_svc, tax_due_date = :tax,
-                                 is_synced = 1
-                             WHERE id = :id AND user_id = :uid'
-                        );
-                        $stmt->execute([
+                        $setClauses = [
+                            'name = :name',
+                            'brand = :brand',
+                            'model = :model',
+                            'plate_number = :plate',
+                            'year = :year',
+                            'mileage = :mileage',
+                            'fuel_level = :fuel',
+                            'status = :status',
+                            'is_primary = :is_pri',
+                            'last_service_date = :last_svc',
+                            'tax_due_date = :tax',
+                            'is_synced = 1',
+                        ];
+                        $syncParams = [
                             'name' => $name,
                             'brand' => $brand,
+                            'model' => $model !== '' ? $model : $name,
                             'plate' => $plate,
                             'year' => $year,
                             'mileage' => $mileage,
@@ -164,21 +190,33 @@ try {
                             'tax' => $taxDue,
                             'id' => $vId,
                             'uid' => $userId,
-                        ]);
-                    } else {
+                        ];
+                        if ($hasVehicleType) {
+                            $setClauses[] = 'vehicle_type = :vehicle_type';
+                            $syncParams['vehicle_type'] = $vehicleType !== '' ? $vehicleType : null;
+                        }
+                        if ($hasEngineSpec) {
+                            $setClauses[] = 'engine_spec = :engine_spec';
+                            $syncParams['engine_spec'] = $engineSpec !== '' ? $engineSpec : null;
+                        }
                         $stmt = $pdo->prepare(
-                            'INSERT INTO public.vehicles (
-                                user_id, name, brand, model, plate_number, year, mileage, fuel_level,
-                                status, is_primary, last_service_date, tax_due_date, is_synced
-                             ) VALUES (
-                                :uid, :name, :brand, :brand, :plate, :year, :mileage, :fuel,
-                                :status, :is_pri, :last_svc, :tax, 1
-                             )'
+                            'UPDATE public.vehicles SET ' . implode(', ', $setClauses) . ' WHERE id = :id AND user_id = :uid'
                         );
-                        $stmt->execute([
+                        $stmt->execute($syncParams);
+                    } else {
+                        $syncCols = [
+                            'user_id', 'name', 'brand', 'model', 'plate_number', 'year', 'mileage', 'fuel_level',
+                            'status', 'is_primary', 'last_service_date', 'tax_due_date', 'is_synced',
+                        ];
+                        $syncVals = [
+                            ':uid', ':name', ':brand', ':model', ':plate', ':year', ':mileage', ':fuel',
+                            ':status', ':is_pri', ':last_svc', ':tax', '1',
+                        ];
+                        $syncParams = [
                             'uid' => $userId,
                             'name' => $name,
                             'brand' => $brand,
+                            'model' => $model !== '' ? $model : $name,
                             'plate' => $plate,
                             'year' => $year,
                             'mileage' => $mileage,
@@ -187,7 +225,21 @@ try {
                             'is_pri' => $isPrimary ? 't' : 'f',
                             'last_svc' => $lastService,
                             'tax' => $taxDue,
-                        ]);
+                        ];
+                        if ($hasVehicleType) {
+                            $syncCols[] = 'vehicle_type';
+                            $syncVals[] = ':vehicle_type';
+                            $syncParams['vehicle_type'] = $vehicleType !== '' ? $vehicleType : null;
+                        }
+                        if ($hasEngineSpec) {
+                            $syncCols[] = 'engine_spec';
+                            $syncVals[] = ':engine_spec';
+                            $syncParams['engine_spec'] = $engineSpec !== '' ? $engineSpec : null;
+                        }
+                        $stmt = $pdo->prepare(
+                            'INSERT INTO public.vehicles (' . implode(', ', $syncCols) . ') VALUES (' . implode(', ', $syncVals) . ')'
+                        );
+                        $stmt->execute($syncParams);
                     }
                     $syncedCount++;
                 }
@@ -237,26 +289,23 @@ try {
         $status = trim((string) ($input['status'] ?? 'Aktif'));
         $lastServiceDate = $input['lastServiceDate'] ?? $input['last_service_date'] ?? null;
         $taxDueDate = $input['taxDueDate'] ?? $input['tax_due_date'] ?? null;
+        $vehicleType = trim((string) ($input['vehicleType'] ?? $input['vehicle_type'] ?? ''));
+        $engineSpec = trim((string) ($input['engineSpec'] ?? $input['engine_spec'] ?? ''));
 
         if ($isPrimary) {
             $clearPrimary = $pdo->prepare('UPDATE public.vehicles SET is_primary = false WHERE user_id = :uid');
             $clearPrimary->execute(['uid' => $userId]);
         }
 
-        $stmt = $pdo->prepare(
-            'INSERT INTO public.vehicles (
-                user_id, name, brand, model, plate_number, year, mileage, fuel_level,
-                status, is_primary, last_service_date, tax_due_date, is_synced
-            ) VALUES (
-                :user_id, :name, :brand, :model, :plate, :year, :mileage, :fuel_level,
-                :status, :is_primary, :last_service_date, :tax_due_date, 1
-            )
-            RETURNING
-                id, user_id, name, brand, model, plate_number, year, mileage, fuel_level,
-                status, is_primary, last_service_date, tax_due_date, is_synced, created_at'
-        );
-
-        $stmt->execute([
+        $insertCols = [
+            'user_id', 'name', 'brand', 'model', 'plate_number', 'year', 'mileage', 'fuel_level',
+            'status', 'is_primary', 'last_service_date', 'tax_due_date', 'is_synced',
+        ];
+        $insertVals = [
+            ':user_id', ':name', ':brand', ':model', ':plate', ':year', ':mileage', ':fuel_level',
+            ':status', ':is_primary', ':last_service_date', ':tax_due_date', '1',
+        ];
+        $insertParams = [
             'user_id' => $userId,
             'name' => $name,
             'brand' => $brand,
@@ -269,7 +318,29 @@ try {
             'is_primary' => $isPrimary ? 't' : 'f',
             'last_service_date' => $lastServiceDate,
             'tax_due_date' => $taxDueDate,
-        ]);
+        ];
+        $returnCols = 'id, user_id, name, brand, model, plate_number, year, mileage, fuel_level, status, is_primary, last_service_date, tax_due_date, is_synced, created_at';
+
+        if ($hasVehicleType) {
+            $insertCols[] = 'vehicle_type';
+            $insertVals[] = ':vehicle_type';
+            $insertParams['vehicle_type'] = $vehicleType !== '' ? $vehicleType : null;
+            $returnCols .= ', vehicle_type';
+        }
+        if ($hasEngineSpec) {
+            $insertCols[] = 'engine_spec';
+            $insertVals[] = ':engine_spec';
+            $insertParams['engine_spec'] = $engineSpec !== '' ? $engineSpec : null;
+            $returnCols .= ', engine_spec';
+        }
+
+        $stmt = $pdo->prepare(
+            'INSERT INTO public.vehicles (' . implode(', ', $insertCols) . ')
+             VALUES (' . implode(', ', $insertVals) . ')
+             RETURNING ' . $returnCols
+        );
+
+        $stmt->execute($insertParams);
 
         $created = $stmt->fetch();
 
@@ -282,6 +353,7 @@ try {
                 'user_id' => (int) $created['user_id'],
                 'name' => $created['name'],
                 'brand' => $created['brand'] ?? '',
+                'model' => $created['model'] ?? $created['name'],
                 'plate' => $created['plate_number'] ?? '',
                 'year' => (int) $created['year'],
                 'mileage' => (int) $created['mileage'],
@@ -290,6 +362,8 @@ try {
                 'isPrimary' => (bool) $created['is_primary'],
                 'lastServiceDate' => $created['last_service_date'],
                 'taxDueDate' => $created['tax_due_date'],
+                'vehicleType' => $created['vehicle_type'] ?? null,
+                'engineSpec' => $created['engine_spec'] ?? null,
                 'isSynced' => (int) $created['is_synced'],
                 'createdAt' => $created['created_at'],
             ],
@@ -309,16 +383,17 @@ try {
         }
 
         $id = filter_var($input['id'] ?? null, FILTER_VALIDATE_INT);
-        $userId = filter_var($input['user_id'] ?? 1, FILTER_VALIDATE_INT);
+        $userId = filter_var($input['user_id'] ?? null, FILTER_VALIDATE_INT);
 
-        if (!$id || $id < 1) {
+        if (!$id || $id < 1 || !$userId || $userId < 1) {
             http_response_code(400);
-            echo json_encode(['success' => false, 'message' => 'ID kendaraan wajib diisi.']);
+            echo json_encode(['success' => false, 'message' => 'ID kendaraan dan user_id wajib diisi dengan valid.']);
             exit;
         }
 
         $name = trim((string) ($input['name'] ?? ''));
         $brand = trim((string) ($input['brand'] ?? ''));
+        $model = trim((string) ($input['model'] ?? $name));
         $plate = trim((string) ($input['plate'] ?? $input['plate_number'] ?? ''));
         $year = (int) ($input['year'] ?? date('Y'));
         $mileage = (int) ($input['mileage'] ?? 0);
@@ -327,26 +402,32 @@ try {
         $isPrimary = filter_var($input['isPrimary'] ?? $input['is_primary'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $lastServiceDate = $input['lastServiceDate'] ?? $input['last_service_date'] ?? null;
         $taxDueDate = $input['taxDueDate'] ?? $input['tax_due_date'] ?? null;
+        $vehicleType = trim((string) ($input['vehicleType'] ?? $input['vehicle_type'] ?? ''));
+        $engineSpec = trim((string) ($input['engineSpec'] ?? $input['engine_spec'] ?? ''));
 
         if ($isPrimary) {
             $clear = $pdo->prepare('UPDATE public.vehicles SET is_primary = false WHERE user_id = :uid AND id != :id');
             $clear->execute(['uid' => $userId, 'id' => $id]);
         }
 
-        $stmt = $pdo->prepare(
-            'UPDATE public.vehicles
-             SET name = :name, brand = :brand, plate_number = :plate, year = :year,
-                 mileage = :mileage, fuel_level = :fuel, status = :status,
-                 is_primary = :is_pri, last_service_date = :last_svc, tax_due_date = :tax,
-                 is_synced = 1
-             WHERE id = :id AND user_id = :uid
-             RETURNING id, user_id, name, brand, plate_number, year, mileage, fuel_level,
-                       status, is_primary, last_service_date, tax_due_date, is_synced, created_at'
-        );
-
-        $stmt->execute([
+        $setClauses = [
+            'name = :name',
+            'brand = :brand',
+            'model = :model',
+            'plate_number = :plate',
+            'year = :year',
+            'mileage = :mileage',
+            'fuel_level = :fuel',
+            'status = :status',
+            'is_primary = :is_pri',
+            'last_service_date = :last_svc',
+            'tax_due_date = :tax',
+            'is_synced = 1',
+        ];
+        $updateParams = [
             'name' => $name,
             'brand' => $brand,
+            'model' => $model !== '' ? $model : $name,
             'plate' => $plate,
             'year' => $year,
             'mileage' => $mileage,
@@ -357,7 +438,28 @@ try {
             'tax' => $taxDueDate,
             'id' => $id,
             'uid' => $userId,
-        ]);
+        ];
+        $returnCols = 'id, user_id, name, brand, model, plate_number, year, mileage, fuel_level, status, is_primary, last_service_date, tax_due_date, is_synced, created_at';
+
+        if ($hasVehicleType) {
+            $setClauses[] = 'vehicle_type = :vehicle_type';
+            $updateParams['vehicle_type'] = $vehicleType !== '' ? $vehicleType : null;
+            $returnCols .= ', vehicle_type';
+        }
+        if ($hasEngineSpec) {
+            $setClauses[] = 'engine_spec = :engine_spec';
+            $updateParams['engine_spec'] = $engineSpec !== '' ? $engineSpec : null;
+            $returnCols .= ', engine_spec';
+        }
+
+        $stmt = $pdo->prepare(
+            'UPDATE public.vehicles
+             SET ' . implode(', ', $setClauses) . '
+             WHERE id = :id AND user_id = :uid
+             RETURNING ' . $returnCols
+        );
+
+        $stmt->execute($updateParams);
 
         $updated = $stmt->fetch();
         if (!$updated) {
@@ -374,6 +476,7 @@ try {
                 'user_id' => (int) $updated['user_id'],
                 'name' => $updated['name'],
                 'brand' => $updated['brand'] ?? '',
+                'model' => $updated['model'] ?? $updated['name'],
                 'plate' => $updated['plate_number'] ?? '',
                 'year' => (int) $updated['year'],
                 'mileage' => (int) $updated['mileage'],
@@ -382,6 +485,8 @@ try {
                 'isPrimary' => (bool) $updated['is_primary'],
                 'lastServiceDate' => $updated['last_service_date'],
                 'taxDueDate' => $updated['tax_due_date'],
+                'vehicleType' => $updated['vehicle_type'] ?? null,
+                'engineSpec' => $updated['engine_spec'] ?? null,
                 'isSynced' => (int) $updated['is_synced'],
                 'createdAt' => $updated['created_at'],
             ],
@@ -392,20 +497,24 @@ try {
     // DELETE: menghapus kendaraan
     if ($method === 'DELETE') {
         $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT);
-        $userId = filter_input(INPUT_GET, 'user_id', FILTER_VALIDATE_INT) ?: 1;
+        $userId = filter_input(INPUT_GET, 'user_id', FILTER_VALIDATE_INT);
 
-        if (!$id || $id < 1) {
+        if (!$id || $id < 1 || !$userId || $userId < 1) {
             $raw = file_get_contents('php://input');
             $data = json_decode($raw, true);
-            if (is_array($data) && isset($data['id'])) {
-                $id = (int) $data['id'];
-                if (isset($data['user_id'])) $userId = (int) $data['user_id'];
+            if (is_array($data)) {
+                if ((!$id || $id < 1) && isset($data['id'])) {
+                    $id = (int) $data['id'];
+                }
+                if ((!$userId || $userId < 1) && isset($data['user_id'])) {
+                    $userId = (int) $data['user_id'];
+                }
             }
         }
 
-        if (!$id || $id < 1) {
+        if (!$id || $id < 1 || !$userId || $userId < 1) {
             http_response_code(400);
-            echo json_encode(['success' => false, 'message' => 'ID kendaraan wajib disertakan.']);
+            echo json_encode(['success' => false, 'message' => 'ID kendaraan dan user_id wajib disertakan dengan valid.']);
             exit;
         }
 

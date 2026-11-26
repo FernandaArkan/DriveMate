@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../api_config.dart';
+import '../models/service_plan.dart';
+import '../models/service_record.dart';
 import '../models/vehicle.dart';
 
 class ApiResponse<T> {
@@ -35,6 +37,30 @@ class ApiService {
     };
   }
 
+  String _formatNonJsonErrorMessage(int statusCode, String rawBody) {
+    final trimmed = rawBody.trim();
+    final lower = trimmed.toLowerCase();
+    final isHtml = lower.contains('<html') ||
+        lower.contains('<!doctype') ||
+        lower.contains('<head') ||
+        lower.contains('<body') ||
+        lower.contains('<title');
+
+    if (statusCode == 404) {
+      return 'Endpoint API tidak ditemukan di server (404). Pastikan layanan backend API terbaru sudah terpasang.';
+    }
+    if (statusCode == 503) {
+      return 'Server backend sedang bersiap atau tidak tersedia sementara (503). Silakan coba beberapa saat lagi.';
+    }
+    if (statusCode == 502 || statusCode == 504) {
+      return 'Gangguan gateway server ($statusCode). Silakan coba beberapa saat lagi.';
+    }
+    if (isHtml || trimmed.isEmpty) {
+      return 'Respon server tidak valid ($statusCode).';
+    }
+    return 'Respon server tidak valid ($statusCode).';
+  }
+
   Future<ApiResponse<Map<String, dynamic>>> post(
     String endpoint, {
     required Map<String, dynamic> body,
@@ -58,13 +84,25 @@ class ApiService {
           data = decoded;
         } else if (decoded is Map) {
           data = Map<String, dynamic>.from(decoded);
+        } else {
+          return ApiResponse(
+            isSuccess: false,
+            statusCode: response.statusCode,
+            message: _formatNonJsonErrorMessage(
+              response.statusCode,
+              response.body,
+            ),
+          );
         }
       } catch (_) {
-        // Tangani jika response bukan format JSON (seperti halaman error proxy)
+        // Tangani jika response bukan format JSON (seperti halaman error HTML/proxy)
         return ApiResponse(
           isSuccess: false,
           statusCode: response.statusCode,
-          message: 'Respon server (${response.statusCode}): ${response.body.trim().isEmpty ? "Tidak ada konten respon." : response.body.trim()}',
+          message: _formatNonJsonErrorMessage(
+            response.statusCode,
+            response.body,
+          ),
         );
       }
 
@@ -109,7 +147,19 @@ class ApiService {
           )
           .timeout(timeoutDuration);
 
-      final data = jsonDecode(response.body);
+      dynamic data;
+      try {
+        data = jsonDecode(response.body);
+      } catch (_) {
+        return ApiResponse(
+          isSuccess: false,
+          statusCode: response.statusCode,
+          message: _formatNonJsonErrorMessage(
+            response.statusCode,
+            response.body,
+          ),
+        );
+      }
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return ApiResponse(
@@ -118,9 +168,14 @@ class ApiService {
           statusCode: response.statusCode,
         );
       } else {
+        final serverMsg =
+            data is Map ? data['message']?.toString() : null;
         return ApiResponse(
           isSuccess: false,
-          message: 'Gagal mengambil data dari server.',
+          data: data,
+          message: (serverMsg != null && serverMsg.trim().isNotEmpty)
+              ? serverMsg
+              : 'Gagal mengambil data dari server (${response.statusCode}).',
           statusCode: response.statusCode,
         );
       }
@@ -153,7 +208,33 @@ class ApiService {
           )
           .timeout(timeoutDuration);
 
-      final Map<String, dynamic> data = jsonDecode(response.body);
+      Map<String, dynamic> data = {};
+      try {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          data = decoded;
+        } else if (decoded is Map) {
+          data = Map<String, dynamic>.from(decoded);
+        } else {
+          return ApiResponse(
+            isSuccess: false,
+            statusCode: response.statusCode,
+            message: _formatNonJsonErrorMessage(
+              response.statusCode,
+              response.body,
+            ),
+          );
+        }
+      } catch (_) {
+        return ApiResponse(
+          isSuccess: false,
+          statusCode: response.statusCode,
+          message: _formatNonJsonErrorMessage(
+            response.statusCode,
+            response.body,
+          ),
+        );
+      }
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return ApiResponse(
@@ -196,7 +277,33 @@ class ApiService {
           )
           .timeout(timeoutDuration);
 
-      final Map<String, dynamic> data = jsonDecode(response.body);
+      Map<String, dynamic> data = {};
+      try {
+        final decoded = jsonDecode(response.body);
+        if (decoded is Map<String, dynamic>) {
+          data = decoded;
+        } else if (decoded is Map) {
+          data = Map<String, dynamic>.from(decoded);
+        } else {
+          return ApiResponse(
+            isSuccess: false,
+            statusCode: response.statusCode,
+            message: _formatNonJsonErrorMessage(
+              response.statusCode,
+              response.body,
+            ),
+          );
+        }
+      } catch (_) {
+        return ApiResponse(
+          isSuccess: false,
+          statusCode: response.statusCode,
+          message: _formatNonJsonErrorMessage(
+            response.statusCode,
+            response.body,
+          ),
+        );
+      }
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return ApiResponse(
@@ -233,7 +340,10 @@ class ApiService {
       final response = await get('/api/vehicles.php?user_id=$userId', token: token);
       if (response.isSuccess && response.data != null && response.data['data'] is List) {
         final list = response.data['data'] as List;
-        return list.map((item) => Vehicle.fromMap(Map<String, dynamic>.from(item))).toList();
+        return list.map((item) {
+          final v = Vehicle.fromMap(Map<String, dynamic>.from(item));
+          return v.serverId == null && v.id != null ? v.copyWith(serverId: v.id) : v;
+        }).toList();
       }
     } catch (e) {
       debugPrint('Error getVehicles from API: $e');
@@ -324,6 +434,191 @@ class ApiService {
         'user_id': userId,
         'vehicles': vehicles.map((v) => v.toApiMap(userId: userId)).toList(),
       },
+      token: token,
+    );
+    return response.isSuccess;
+  }
+
+  // === SERVICE RECORDS API ===
+
+  Future<List<ServiceRecord>> getServiceRecords({
+    required int userId,
+    int? serverVehicleId,
+    String? token,
+  }) async {
+    try {
+      final vehicleParam =
+          serverVehicleId != null ? '&vehicle_id=$serverVehicleId' : '';
+      final response = await get(
+        '/api/service_records.php?user_id=$userId$vehicleParam',
+        token: token,
+      );
+      if (response.isSuccess &&
+          response.data != null &&
+          response.data['data'] is List) {
+        final list = response.data['data'] as List;
+        return list.map((item) {
+          final map = Map<String, dynamic>.from(item as Map);
+          final remoteId = int.tryParse(map['id']?.toString() ?? '');
+          return ServiceRecord.fromMap({
+            ...map,
+            'serverId': remoteId,
+            'isSynced': 1,
+          });
+        }).toList();
+      }
+    } catch (e) {
+      debugPrint('Error getServiceRecords from API: $e');
+    }
+    return [];
+  }
+
+  Future<ServiceRecord> createServiceRecord({
+    required ServiceRecord record,
+    required int userId,
+    required int serverVehicleId,
+    String? token,
+  }) async {
+    final response = await post(
+      '/api/service_records.php',
+      body: record.toApiMap(
+        userId: userId,
+        serverVehicleId: serverVehicleId,
+      ),
+      token: token,
+      timeout: const Duration(seconds: 15),
+    );
+
+    if (!response.isSuccess || response.data == null) {
+      throw Exception(
+        response.message ?? 'Gagal menyimpan catatan servis ke server.',
+      );
+    }
+
+    final data = response.data!['data'];
+    if (data is! Map) {
+      throw Exception('Respons server catatan servis tidak valid.');
+    }
+
+    final map = Map<String, dynamic>.from(data);
+    final remoteId = int.tryParse(map['id']?.toString() ?? '');
+    if (remoteId == null || remoteId < 1) {
+      throw Exception('ID catatan servis dari server tidak valid.');
+    }
+
+    return record.copyWith(
+      serverId: remoteId,
+      userId: userId,
+      isSynced: 1,
+    );
+  }
+
+  // === SERVICE PLANS API ===
+
+  Future<List<ServicePlan>> getServicePlans({
+    required int userId,
+    int? serverVehicleId,
+    String? token,
+  }) async {
+    try {
+      final vehicleParam =
+          serverVehicleId != null ? '&vehicle_id=$serverVehicleId' : '';
+      final response = await get(
+        '/api/service_plans.php?user_id=$userId$vehicleParam',
+        token: token,
+      );
+      if (response.isSuccess &&
+          response.data != null &&
+          response.data['data'] is List) {
+        final list = response.data['data'] as List;
+        return list.map((item) {
+          final map = Map<String, dynamic>.from(item as Map);
+          final remoteId = int.tryParse(map['id']?.toString() ?? '');
+          final remoteVid = int.tryParse(map['vehicle_id']?.toString() ?? '');
+          return ServicePlan.fromMap({
+            ...map,
+            'serverId': remoteId,
+            'serverVehicleId': remoteVid,
+            'isSynced': 1,
+          });
+        }).toList();
+      }
+    } catch (e) {
+      debugPrint('Error getServicePlans from API: $e');
+    }
+    return [];
+  }
+
+  Future<ServicePlan> createServicePlan({
+    required ServicePlan plan,
+    int? resolvedServerVehicleId,
+    String? token,
+  }) async {
+    final response = await post(
+      '/api/service_plans.php',
+      body: plan.toApiMap(resolvedServerVehicleId: resolvedServerVehicleId),
+      token: token,
+      timeout: const Duration(seconds: 15),
+    );
+
+    if (!response.isSuccess || response.data == null) {
+      throw Exception(
+        response.message ?? 'Gagal menyimpan rencana servis ke server.',
+      );
+    }
+
+    final data = response.data!['data'];
+    if (data is! Map) {
+      throw Exception('Respons server rencana servis tidak valid.');
+    }
+
+    final map = Map<String, dynamic>.from(data);
+    final remoteId = int.tryParse(map['id']?.toString() ?? '');
+    return plan.copyWith(
+      serverId: remoteId,
+      serverVehicleId: resolvedServerVehicleId ?? plan.serverVehicleId,
+      isSynced: 1,
+    );
+  }
+
+  Future<ServicePlan?> updateServicePlanStatus({
+    required int serverPlanId,
+    required int userId,
+    required String status,
+    int? completedServiceRecordId,
+    String? token,
+  }) async {
+    final response = await put(
+      '/api/service_plans.php',
+      body: {
+        'id': serverPlanId,
+        'user_id': userId,
+        'status': status,
+        'completed_service_record_id': ?completedServiceRecordId,
+      },
+      token: token,
+    );
+
+    if (response.isSuccess &&
+        response.data != null &&
+        response.data!['data'] is Map) {
+      final map = Map<String, dynamic>.from(response.data!['data'] as Map);
+      return ServicePlan.fromMap({
+        ...map,
+        'serverId': int.tryParse(map['id']?.toString() ?? ''),
+        'isSynced': 1,
+      });
+    }
+    return null;
+  }
+
+  Future<bool> deleteServicePlan({
+    required int serverPlanId,
+    required int userId,
+    String? token,
+  }) async {
+    final response = await delete(
+      '/api/service_plans.php?id=$serverPlanId&user_id=$userId',
       token: token,
     );
     return response.isSuccess;

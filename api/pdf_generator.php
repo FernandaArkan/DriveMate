@@ -34,8 +34,11 @@ class PdfCertificateGenerator
     private static function escapePdfString(string $str): string
     {
         // Replace non-ASCII characters with safe ASCII equivalents
-        $str = iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $str);
-        return str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $str);
+        $converted = @iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $str);
+        if ($converted === false) {
+            $converted = preg_replace('/[^\x20-\x7E]/', '', $str) ?? '';
+        }
+        return str_replace(['\\', '(', ')'], ['\\\\', '\\(', '\\)'], $converted);
     }
 
     /**
@@ -55,26 +58,35 @@ class PdfCertificateGenerator
 
         // 2. Prepare text and data
         $brand = strtoupper(trim((string) ($this->vehicle['brand'] ?? '')));
-        $model = trim((string) ($this->vehicle['model'] ?? $this->vehicle['name'] ?? ''));
+        $rawModel = trim((string) ($this->vehicle['model'] ?? ''));
         $vehicleName = trim((string) ($this->vehicle['name'] ?? ''));
-        $plate = strtoupper(trim((string) ($this->vehicle['plate_number'] ?? $this->vehicle['plate'] ?? '-')));
+        $model = $rawModel !== '' ? $rawModel : $vehicleName;
+        $rawPlate = trim((string) ($this->vehicle['plate_number'] ?? $this->vehicle['plate'] ?? ''));
+        $plate = strtoupper($rawPlate !== '' ? $rawPlate : '-');
         $year = (string) ($this->vehicle['year'] ?? '-');
         $mileage = number_format((int) ($this->serviceRecord['mileage'] ?? $this->vehicle['mileage'] ?? 0), 0, ',', '.') . ' KM';
 
         $svcId = (string) ($this->serviceRecord['id'] ?? '-');
-        $svcDate = trim((string) ($this->serviceRecord['date'] ?? '-'));
-        $svcType = trim((string) ($this->serviceRecord['service_type'] ?? $this->serviceRecord['serviceType'] ?? 'Servis Berkala'));
-        $svcTitle = trim((string) ($this->serviceRecord['title'] ?? '-'));
-        $workshop = trim((string) ($this->serviceRecord['workshop'] ?? 'DriveMate Official Workshop'));
+        $rawDate = trim((string) ($this->serviceRecord['date'] ?? ''));
+        $svcDate = $rawDate !== '' ? $rawDate : '-';
+        $rawType = trim((string) ($this->serviceRecord['service_type'] ?? $this->serviceRecord['serviceType'] ?? ''));
+        $svcType = $rawType !== '' ? $rawType : 'Servis Berkala';
+        $rawTitle = trim((string) ($this->serviceRecord['title'] ?? ''));
+        $svcTitle = $rawTitle !== '' ? $rawTitle : '-';
+        $rawWorkshop = trim((string) ($this->serviceRecord['workshop'] ?? ''));
+        $workshop = $rawWorkshop !== '' ? $rawWorkshop : 'DriveMate Official Workshop';
         $cost = 'Rp ' . number_format((int) ($this->serviceRecord['cost'] ?? 0), 0, ',', '.');
-        $status = trim((string) ($this->serviceRecord['status'] ?? 'Selesai'));
-        $notes = trim((string) ($this->serviceRecord['notes'] ?? 'Pemeriksaan dan penggantian sesuai jadwal standar.'));
+        $rawStatus = trim((string) ($this->serviceRecord['status'] ?? ''));
+        $status = $rawStatus !== '' ? $rawStatus : 'Selesai';
+        $notes = preg_replace('/\s+/', ' ', trim((string) ($this->serviceRecord['notes'] ?? ''))) ?? '';
         if ($notes === '') {
-            $notes = '-';
+            $notes = 'Pemeriksaan dan penggantian sesuai jadwal standar.';
         }
 
-        $localHash = trim((string) ($this->serviceRecord['hash'] ?? '-'));
-        $prevHash = trim((string) ($this->serviceRecord['prev_hash'] ?? $this->serviceRecord['prevHash'] ?? '-'));
+        $rawHash = trim((string) ($this->serviceRecord['hash'] ?? ''));
+        $localHash = $rawHash !== '' ? $rawHash : '-';
+        $rawPrevHash = trim((string) ($this->serviceRecord['prev_hash'] ?? $this->serviceRecord['prevHash'] ?? ''));
+        $prevHash = $rawPrevHash !== '' ? $rawPrevHash : '-';
 
         // 3. Assemble PDF content stream
         $stream = "";
@@ -359,40 +371,33 @@ class PdfCertificateGenerator
         $objects = [];
         $offsets = [];
 
-        // Helper to register an object
-        $addObj = function (string $data) use (&$objects, &$offsets): int {
-            $id = count($objects) + 1;
-            $objects[$id] = $data;
-            return $id;
-        };
-
         // 1. Catalog
-        $catId = $addObj("<< /Type /Catalog /Pages 2 0 R >>");
+        $objects[1] = "<< /Type /Catalog /Pages 2 0 R >>";
 
         // 2. Pages
-        $pagesId = $addObj("<< /Type /Pages /Kids [3 0 R] /Count 1 >>");
+        $objects[2] = "<< /Type /Pages /Kids [3 0 R] /Count 1 >>";
 
-        // Font objects
-        // 5. Helvetica-Bold
-        $f1Id = $addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>");
-        // 6. Helvetica
-        $f2Id = $addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>");
-        // 7. Courier
-        $f3Id = $addObj("<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>");
+        // 3. Reserve slot for Page so font/stream IDs do not collide with object 3
+        $objects[3] = '';
 
         // 4. Content stream
         $streamLen = strlen($contentStream);
-        $streamId = $addObj("<< /Length {$streamLen} >>\nstream\n{$contentStream}\nendstream");
+        $objects[4] = "<< /Length {$streamLen} >>\nstream\n{$contentStream}\nendstream";
 
-        // 3. Page (referencing fonts and contents)
+        // 5. Helvetica-Bold
+        $objects[5] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>";
+
+        // 6. Helvetica
+        $objects[6] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>";
+
+        // 7. Courier
+        $objects[7] = "<< /Type /Font /Subtype /Type1 /BaseFont /Courier >>";
+
+        // 3. Page (referencing fonts 5..7 and content stream 4)
         $objects[3] = sprintf(
-            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2f %.2f] /Contents %d 0 R /Resources << /Font << /F1 %d 0 R /F2 %d 0 R /F3 %d 0 R >> >> >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2f %.2f] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 7 0 R >> >> >>",
             $width,
-            $height,
-            $streamId,
-            $f1Id,
-            $f2Id,
-            $f3Id
+            $height
         );
 
         // Compile PDF binary with xref

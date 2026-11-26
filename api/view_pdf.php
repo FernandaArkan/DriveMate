@@ -46,38 +46,54 @@ try {
     }
 
     // Attempt regeneration from database data if service record exists
+    require_once __DIR__ . '/schema_helper.php';
     require_once __DIR__ . '/qrcode.php';
     require_once __DIR__ . '/pdf_generator.php';
     $config = require __DIR__ . '/config.php';
 
     $svcId = (int) $doc['service_record_id'];
-    $stmtSvc = $pdo->prepare("SELECT * FROM public.service_records WHERE id = :id LIMIT 1");
+    $tableService = dm_resolve_service_table($pdo);
+    $stmtSvc = $pdo->prepare("SELECT * FROM public.{$tableService} WHERE id = :id LIMIT 1");
     $stmtSvc->execute(['id' => $svcId]);
-    $svc = $stmtSvc->fetch();
+    $svc = $stmtSvc->fetch(PDO::FETCH_ASSOC);
 
     if ($svc) {
-        $vehId = (int) ($svc['vehicle_id'] ?? $svc['vehicleId'] ?? 1);
-        $stmtVeh = $pdo->prepare("SELECT * FROM public.vehicles WHERE id = :id LIMIT 1");
-        $stmtVeh->execute(['id' => $vehId]);
-        $veh = $stmtVeh->fetch();
+        $svc = dm_normalize_service_record($svc);
+        if (strtolower(trim((string) ($svc['status'] ?? 'Selesai'))) === 'selesai') {
+            $vehId = (int) ($svc['vehicle_id'] ?? 0);
+            $stmtVeh = $pdo->prepare("SELECT * FROM public.vehicles WHERE id = :id LIMIT 1");
+            $stmtVeh->execute(['id' => $vehId]);
+            $veh = $stmtVeh->fetch(PDO::FETCH_ASSOC);
 
-        if ($veh) {
-            $appBaseUrl = rtrim($config['app_base_url'] ?? 'https://drivemate-3c397.containers.snapdeploy.app', '/');
-            $verificationUrl = "{$appBaseUrl}/api/verify.php?document_id={$documentId}";
+            if ($veh) {
+                $appBaseUrl = rtrim($config['app_base_url'] ?? 'https://drivemate-3c397.containers.snapdeploy.app', '/');
+                if (!empty($_SERVER['HTTP_HOST'])) {
+                    $host = $_SERVER['HTTP_HOST'];
+                    if (str_contains($host, 'localhost') || str_contains($host, '127.0.0.1') || str_contains($host, '10.0.2.2')) {
+                        $proto = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+                        $appBaseUrl = "{$proto}://{$host}";
+                    }
+                }
+                $verificationUrl = "{$appBaseUrl}/api/verify.php?document_id={$documentId}";
 
-            $generator = new PdfCertificateGenerator($veh, $svc, $documentId, $verificationUrl, $doc['created_at'] ?? null);
-            $pdfContent = $generator->generate();
+                $generator = new PdfCertificateGenerator($veh, $svc, $documentId, $verificationUrl, $doc['created_at'] ?? null);
+                $pdfContent = $generator->generate();
 
-            // Re-cache to disk
-            @file_put_contents($pdfPath, $pdfContent);
+                // Re-cache to disk
+                $storageDir = __DIR__ . '/storage/pdf';
+                if (!is_dir($storageDir)) {
+                    @mkdir($storageDir, 0775, true);
+                }
+                @file_put_contents($pdfPath, $pdfContent);
 
-            $disposition = $isDownload ? 'attachment' : 'inline';
-            header('Content-Type: application/pdf');
-            header("Content-Disposition: {$disposition}; filename=\"DriveMate-Service-{$documentId}.pdf\"");
-            header("Content-Length: " . strlen($pdfContent));
-            header('Cache-Control: private, max-age=86400');
-            echo $pdfContent;
-            exit;
+                $disposition = $isDownload ? 'attachment' : 'inline';
+                header('Content-Type: application/pdf');
+                header("Content-Disposition: {$disposition}; filename=\"DriveMate-Service-{$documentId}.pdf\"");
+                header("Content-Length: " . strlen($pdfContent));
+                header('Cache-Control: private, max-age=86400');
+                echo $pdfContent;
+                exit;
+            }
         }
     }
 } catch (Throwable $e) {

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../database/database_helper.dart';
 import '../localization/app_localizations.dart';
 import '../models/reminder_item.dart';
+import '../models/service_record.dart';
 import '../models/vehicle.dart';
 import '../repositories/user_repository.dart';
 import '../repositories/vehicle_repository.dart';
@@ -74,7 +75,9 @@ class _HomePageState extends State<HomePage> {
       final vehicle = _vehicleRepo.primaryVehicle ??
           (_vehicleRepo.vehicles.isNotEmpty ? _vehicleRepo.vehicles.first : null);
 
-      final services = await db.getServiceRecords(vehicleId: vehicle?.id);
+      final services = vehicle?.id != null
+          ? await db.getServiceRecords(vehicleId: vehicle!.id)
+          : <ServiceRecord>[];
       final allReminders = await db.getReminders();
       final active = allReminders.where((r) => !r.isRead).toList();
 

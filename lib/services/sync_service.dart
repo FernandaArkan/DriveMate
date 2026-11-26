@@ -53,10 +53,16 @@ class SyncService extends ChangeNotifier {
     notifyListeners();
 
     try {
-      // Kirim seluruh data kendaraan yang belum tersinkron ke cloud backend
+      // Kirim seluruh data kendaraan, catatan servis, dan rencana servis yang belum tersinkron ke cloud backend
       final syncedCount = await DatabaseHelper.instance.syncPendingVehicles();
-      if (syncedCount > 0) {
-        debugPrint('Sync pending vehicles berhasil: $syncedCount unit.');
+      final syncedServices =
+          await DatabaseHelper.instance.syncPendingServiceRecords();
+      final syncedPlans =
+          await DatabaseHelper.instance.syncPendingServicePlans();
+      if (syncedCount > 0 || syncedServices > 0 || syncedPlans > 0) {
+        debugPrint(
+          'Sync berhasil: $syncedCount kendaraan, $syncedServices servis, $syncedPlans rencana.',
+        );
       }
 
       _syncStatusMessage = 'Online • Data tersinkron';

@@ -208,6 +208,12 @@ class _VehiclesPageState extends State<VehiclesPage> {
               const SizedBox(height: 16),
               _detailRow(l10n.plateNumberLabel, vehicle.plate),
               _detailRow(l10n.manufactureYearLabel, '${vehicle.year}'),
+              if (vehicle.vehicleType != null &&
+                  vehicle.vehicleType!.trim().isNotEmpty)
+                _detailRow('Jenis Kendaraan', vehicle.vehicleType!),
+              if (vehicle.engineSpec != null &&
+                  vehicle.engineSpec!.trim().isNotEmpty)
+                _detailRow('Spesifikasi Mesin', vehicle.engineSpec!),
               _detailRow(l10n.totalMileageLabel, '${_formatMileage(vehicle.mileage)} km'),
               _detailRow(l10n.fuelCapacityLabel, '${vehicle.fuelLevel}%'),
               _detailRow(l10n.lastServiceLabel, vehicle.lastServiceDate ?? '10 Mar 2025'),
