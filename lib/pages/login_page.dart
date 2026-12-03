@@ -98,6 +98,7 @@ class _LoginPageState extends State<LoginPage> {
       );
   }
 
+  // WARNA INPUT FIELD HALAMAN LOGIN (HINT, ICON, BACKGROUND FILL, BORDER, ERROR)
   InputDecoration _inputDecoration({
     required String hint,
     required IconData icon,
@@ -148,8 +149,14 @@ class _LoginPageState extends State<LoginPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
+    // ==========================================
+    // HALAMAN LOGIN - PENGATURAN WARNA
+    // ==========================================
+    // Ganti nilai warna di bawah ini untuk mengubah
+    // warna background, tombol, teks, dan icon halaman login.
     return Scaffold(
       body: Container(
+        // WARNA BACKGROUND HALAMAN LOGIN (GRADIENT)
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
@@ -172,6 +179,7 @@ class _LoginPageState extends State<LoginPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // WARNA ICON TOMBOL KEMBALI
                   IconButton(
                     onPressed: () {
                       Navigator.pushReplacementNamed(
@@ -188,6 +196,7 @@ class _LoginPageState extends State<LoginPage> {
                   Center(
                     child: Column(
                       children: [
+                        // WARNA LINGKARAN & ICON LOGO LOGIN
                         Container(
                           width: 86,
                           height: 86,
@@ -208,6 +217,7 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                         ),
                         const SizedBox(height: 14),
+                        // WARNA TEKS JUDUL HALAMAN LOGIN
                         const Text(
                           'DriveMate',
                           style: TextStyle(
@@ -217,6 +227,7 @@ class _LoginPageState extends State<LoginPage> {
                           ),
                         ),
                         const SizedBox(height: 9),
+                        // WARNA TEKS SUBJUDUL HALAMAN LOGIN
                         Text(
                           l10n.loginSubheading,
                           textAlign: TextAlign.center,
@@ -345,6 +356,8 @@ class _LoginPageState extends State<LoginPage> {
                       Expanded(
                         child: SizedBox(
                           height: 52,
+                          // WARNA TOMBOL UTAMA HALAMAN LOGIN (MASUK / LOGIN)
+                          // Ganti backgroundColor & foregroundColor di bawah ini.
                           child: FilledButton(
                             onPressed: _isLoading ? null : _login,
                             style: FilledButton.styleFrom(
@@ -375,6 +388,7 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                       if (_canUseBiometrics) ...[
                         const SizedBox(width: 12),
+                        // WARNA TOMBOL BIOMETRIK HALAMAN LOGIN
                         IconButton.filled(
                           onPressed: _loginWithBiometrics,
                           icon: const Icon(Icons.fingerprint_rounded, size: 28),
@@ -391,6 +405,7 @@ class _LoginPageState extends State<LoginPage> {
                     ],
                   ),
                   const SizedBox(height: 28),
+                  // WARNA GARIS PEMBATAS & TEKS PEMISAH LOGIN SOSIAL
                   Row(
                     children: [
                       const Expanded(
@@ -486,6 +501,7 @@ class _LoginPageState extends State<LoginPage> {
     );
   }
 
+  // WARNA TOMBOL LOGIN SOSIAL (GOOGLE / APPLE)
   Widget _socialButton({
     required IconData icon,
     required String label,

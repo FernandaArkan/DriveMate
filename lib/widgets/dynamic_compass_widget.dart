@@ -125,6 +125,7 @@ class _DynamicCompassWidgetState extends State<DynamicCompassWidget> {
     );
   }
 
+  // WARNA CARD KOMPAS VERSI PENUH (BACKGROUND, JARUM & LABEL DERAJAT)
   Widget _buildFullCompassCard(bool hasCompass, double? heading, String direction) {
     final size = widget.size;
 

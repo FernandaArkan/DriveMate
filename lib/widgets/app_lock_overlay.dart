@@ -243,9 +243,14 @@ class _AppLockOverlayState extends State<AppLockOverlay> {
         if (isLocked)
           PopScope(
             canPop: false,
+            // ==========================================
+            // LAYAR KUNCI KEAMANAN (APP LOCK PIN / BIOMETRIK) - PENGATURAN WARNA
+            // ==========================================
+            // Ganti warna background gradient, icon gembok, indikator PIN, dan tombol angka di bawah ini.
             child: Scaffold(
               backgroundColor: const Color(0xFF07182D),
               body: Container(
+                // WARNA BACKGROUND GRADIENT LAYAR KUNCI KEAMANAN
                 decoration: const BoxDecoration(
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,

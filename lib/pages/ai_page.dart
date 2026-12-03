@@ -134,18 +134,27 @@ class _AiPageState extends State<AiPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
+    // ==========================================
+    // HALAMAN ASISTEN AI - PENGATURAN WARNA
+    // ==========================================
+    // Ganti nilai warna di bawah ini (atau di lib/theme/app_theme.dart)
+    // untuk mengubah warna background, AppBar, bubble chat, dan tombol kirim AI.
     return Scaffold(
+      // WARNA BACKGROUND HALAMAN ASISTEN AI
       backgroundColor: AppTheme.background,
+      // WARNA APPBAR HALAMAN ASISTEN AI
       appBar: AppBar(
         title: Text(
           l10n.aiTitle,
           style: const TextStyle(
+            // WARNA TEKS JUDUL APPBAR ASISTEN AI
             color: AppTheme.textPrimary,
             fontWeight: FontWeight.w800,
             fontSize: 18,
           ),
         ),
         actions: [
+          // WARNA ICON RESET CHAT
           IconButton(
             icon: const Icon(Icons.refresh_rounded, color: AppTheme.textSecondary),
             tooltip: l10n.aiResetTooltip,
@@ -157,6 +166,7 @@ class _AiPageState extends State<AiPage> {
         child: Column(
           children: [
             // Header Info Robot AI
+            // WARNA HEADER INFO ASISTEN AI (CARD PUTIH & ICON ROBOT)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               color: Colors.white,
@@ -239,6 +249,7 @@ class _AiPageState extends State<AiPage> {
               ),
 
             // Input Bar
+            // WARNA KOLOM INPUT CHAT & TOMBOL KIRIM PESAN AI
             Container(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
               color: Colors.white,
@@ -268,6 +279,7 @@ class _AiPageState extends State<AiPage> {
                     ),
                   ),
                   const SizedBox(width: 10),
+                  // WARNA TOMBOL KIRIM CHAT AI
                   IconButton.filled(
                     onPressed: (_isProcessing || _isTyping) ? null : _sendMessage,
                     icon: const Icon(Icons.send_rounded, size: 20),
@@ -285,6 +297,7 @@ class _AiPageState extends State<AiPage> {
     );
   }
 
+  // WARNA BUBBLE CHAT PENGGUNA & ASISTEN AI (BACKGROUND, BORDER & TEKS)
   Widget _buildChatBubble(AiChatMessage msg) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),

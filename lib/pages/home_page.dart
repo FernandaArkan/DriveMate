@@ -100,6 +100,7 @@ class _HomePageState extends State<HomePage> {
   void _showMoreMenu(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
+    // WARNA MODAL BOTTOM SHEET MENU LAINNYA (DASHBOARD)
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
@@ -266,7 +267,13 @@ class _HomePageState extends State<HomePage> {
         ? user.name.split(' ').first
         : (l10n.isEnglish ? 'Driver' : 'Pengguna');
 
+    // ==========================================
+    // HALAMAN DASHBOARD (HOME) - PENGATURAN WARNA
+    // ==========================================
+    // Ganti nilai warna di bawah ini (atau di lib/theme/app_theme.dart)
+    // untuk mengubah warna background, card, tombol, teks, dan icon dashboard.
     return Scaffold(
+      // WARNA BACKGROUND HALAMAN DASHBOARD
       backgroundColor: AppTheme.background,
       body: SafeArea(
         child: ListView(
@@ -279,6 +286,7 @@ class _HomePageState extends State<HomePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      // WARNA TEKS JUDUL SAPAAN DASHBOARD
                       Text(
                         '${l10n.hello}, $userName 👋',
                         style: const TextStyle(
@@ -288,6 +296,7 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ),
                       const SizedBox(height: 5),
+                      // WARNA TEKS SUBJUDUL DASHBOARD
                       Text(
                         l10n.homeWelcomeBack,
                         style: const TextStyle(
@@ -305,6 +314,7 @@ class _HomePageState extends State<HomePage> {
                     }
                   },
                   borderRadius: BorderRadius.circular(16),
+                  // WARNA TOMBOL & ICON PROFIL DI POJOK KANAN ATAS DASHBOARD
                   child: Container(
                     width: 46,
                     height: 46,
@@ -531,8 +541,11 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  // WARNA CARD INFORMASI KENDARAAN (DASHBOARD)
+  // Ganti warna gradient, teks, badge status, dan kotak statistik di bawah ini.
   Widget _buildVehicleCard(Vehicle? vehicle, AppLocalizations l10n) {
     if (vehicle == null) {
+      // WARNA CARD KENDARAAN KOSONG (BELUM ADA KENDARAAN)
       return Container(
         padding: const EdgeInsets.all(22),
         decoration: BoxDecoration(
@@ -607,6 +620,7 @@ class _HomePageState extends State<HomePage> {
         ? l10n.translateVehicleStatus(vehicle.status)
         : l10n.inGoodCondition;
 
+    // WARNA CARD INFORMASI KENDARAAN UTAMA (GRADIENT BIRU TUA)
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
@@ -637,6 +651,7 @@ class _HomePageState extends State<HomePage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    // WARNA TEKS NAMA KENDARAAN & PLAT NOMOR
                     Text(
                       title,
                       style: const TextStyle(
@@ -656,6 +671,7 @@ class _HomePageState extends State<HomePage> {
                   ],
                 ),
               ),
+              // WARNA BADGE STATUS KONDISI KENDARAAN
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 9,
@@ -812,6 +828,7 @@ class _VehicleStat extends StatelessWidget {
   }
 }
 
+// WARNA TOMBOL AKSES CEPAT (QUICK ACTION DASHBOARD)
 class _QuickAction extends StatelessWidget {
   const _QuickAction({
     required this.icon,
@@ -874,6 +891,7 @@ class _QuickAction extends StatelessWidget {
   }
 }
 
+// WARNA CARD PENGINGAT DI HALAMAN DASHBOARD
 class _ReminderCard extends StatelessWidget {
   const _ReminderCard({
     required this.icon,
@@ -964,6 +982,7 @@ class _ReminderCard extends StatelessWidget {
   }
 }
 
+// WARNA CARD RINGKASAN KENDARAAN DI HALAMAN DASHBOARD
 class _SummaryCard extends StatelessWidget {
   const _SummaryCard({
     required this.icon,

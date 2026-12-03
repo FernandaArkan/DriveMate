@@ -855,12 +855,20 @@ class _NotificationsPageState extends State<NotificationsPage>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // ==========================================
+    // HALAMAN NOTIFIKASI & PENGINGAT SERVIS - PENGATURAN WARNA
+    // ==========================================
+    // Ganti nilai warna di bawah ini (atau di lib/theme/app_theme.dart)
+    // untuk mengubah warna background, AppBar, tombol tambah pengingat, dan card pengingat.
     return Scaffold(
+      // WARNA BACKGROUND HALAMAN NOTIFIKASI
       backgroundColor: AppTheme.background,
+      // WARNA APPBAR HALAMAN NOTIFIKASI
       appBar: AppBar(
         title: const Text(
           'Notifikasi & Pengingat Servis',
           style: TextStyle(
+            // WARNA TEKS JUDUL APPBAR NOTIFIKASI
             color: AppTheme.textPrimary,
             fontWeight: FontWeight.w800,
             fontSize: 17,
@@ -869,6 +877,7 @@ class _NotificationsPageState extends State<NotificationsPage>
         actions: [
           PopupMenuButton<String>(
             tooltip: 'Menu Uji Notifikasi',
+            // WARNA ICON PETIR UJI NOTIFIKASI
             icon: const Icon(Icons.flash_on_rounded, color: AppTheme.primary),
             onSelected: (val) {
               if (val == 'quick_5s') {
@@ -902,6 +911,7 @@ class _NotificationsPageState extends State<NotificationsPage>
           ),
         ],
       ),
+      // WARNA TOMBOL UTAMA MELAYANG (ATUR PENGINGAT / FLOATING ACTION BUTTON)
       floatingActionButton: FloatingActionButton.extended(
         backgroundColor: AppTheme.primary,
         foregroundColor: Colors.white,
@@ -922,6 +932,7 @@ class _NotificationsPageState extends State<NotificationsPage>
             const SizedBox(height: 14),
 
             // Filter Tabs (Semua, Servis, Pajak, Perawatan, Sistem)
+            // WARNA CHIP FILTER KATEGORI NOTIFIKASI
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -975,6 +986,7 @@ class _NotificationsPageState extends State<NotificationsPage>
     );
   }
 
+  // WARNA BANNER STATUS IZIN NOTIFIKASI OS (HIJAU AKTIF / KUNING BELUM AKTIF)
   Widget _buildPermissionBanner() {
     if (_isNotificationPermissionGranted) {
       return Container(
@@ -1144,6 +1156,7 @@ class _NotificationsPageState extends State<NotificationsPage>
     );
   }
 
+  // WARNA CARD PENGINGAT SERVIS & ICON KATEGORI (SERVIS, PAJAK, PERAWATAN, SISTEM)
   Widget _buildNotificationCard(ReminderItem item) {
     final l10n = AppLocalizations.of(context);
     Color iconColor;

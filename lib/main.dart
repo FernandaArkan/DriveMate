@@ -107,6 +107,11 @@ class _DriveMateAppState extends State<DriveMateApp> with WidgetsBindingObserver
           },
           builder: (context, child) {
             return AppLockOverlay(
+              // ==========================================
+              // FRAME UTAMA APLIKASI - PENGATURAN WARNA
+              // ==========================================
+              // WARNA BACKGROUND FRAME LUAR (SAAT TAMPIL DI LAYAR LEBAR/WEB/DESKTOP)
+              // Ganti Color(0xFFE5EAF2) untuk mengubah warna latar luar frame aplikasi.
               child: ColoredBox(
                 color: const Color(0xFFE5EAF2),
                 child: Center(
@@ -115,6 +120,7 @@ class _DriveMateAppState extends State<DriveMateApp> with WidgetsBindingObserver
                     height: double.infinity,
                     constraints: const BoxConstraints(maxWidth: 430),
                     decoration: BoxDecoration(
+                      // WARNA BACKGROUND CONTAINER UTAMA APLIKASI (dari AppTheme.background)
                       color: AppTheme.background,
                       boxShadow: [
                         BoxShadow(
@@ -171,7 +177,12 @@ class _MainNavigationState extends State<MainNavigation> {
       l10n.navProfile,
     ];
 
+    // ==========================================
+    // HALAMAN UTAMA & BOTTOM NAVIGATION - PENGATURAN WARNA
+    // ==========================================
     return Scaffold(
+      // WARNA BACKGROUND HALAMAN UTAMA (NAVIGASI TAB)
+      // Ganti AppTheme.background di sini atau di lib/theme/app_theme.dart
       backgroundColor: AppTheme.background,
       body: IndexedStack(
         index: selectedIndex,
@@ -183,6 +194,7 @@ class _MainNavigationState extends State<MainNavigation> {
           ProfilePage(onNavigateTab: _onTabChanged),
         ],
       ),
+      // WARNA BOTTOM NAVIGATION (CONTAINER, BORDER & BAYANGAN)
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
           color: Colors.white,
@@ -201,6 +213,8 @@ class _MainNavigationState extends State<MainNavigation> {
         ),
         child: SafeArea(
           top: false,
+          // WARNA BOTTOM NAVIGATION BAR (BACKGROUND, INDIKATOR & ICON AKTIF)
+          // Ganti backgroundColor, indicatorColor, atau selectedIcon color di bawah ini.
           child: NavigationBar(
             selectedIndex: selectedIndex,
             backgroundColor: Colors.white,
@@ -212,6 +226,7 @@ class _MainNavigationState extends State<MainNavigation> {
               labels.length,
               (index) => NavigationDestination(
                 icon: Icon(icons[index]),
+                // WARNA ICON BOTTOM NAVIGATION SAAT DIPILIH
                 selectedIcon: Icon(
                   icons[index],
                   color: AppTheme.primary,

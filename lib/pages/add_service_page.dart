@@ -416,12 +416,20 @@ class _AddServicePageState extends State<AddServicePage> {
     final vehicles = _vehicleRepo.vehicles;
     final vehicle = _selectedVehicle;
 
+    // ==========================================
+    // HALAMAN TAMBAH SERVIS & REKOMENDASI AI - PENGATURAN WARNA
+    // ==========================================
+    // Ganti nilai warna di bawah ini (atau di lib/theme/app_theme.dart)
+    // untuk mengubah warna background, AppBar, tab mode, card, dan tombol simpan.
     return Scaffold(
+      // WARNA BACKGROUND HALAMAN TAMBAH SERVIS
       backgroundColor: AppTheme.background,
+      // WARNA APPBAR HALAMAN TAMBAH SERVIS
       appBar: AppBar(
         title: const Text(
           'Tambah Catatan Servis',
           style: TextStyle(
+            // WARNA TEKS JUDUL APPBAR TAMBAH SERVIS
             color: AppTheme.textPrimary,
             fontWeight: FontWeight.w800,
             fontSize: 18,
@@ -480,6 +488,7 @@ class _AddServicePageState extends State<AddServicePage> {
     );
   }
 
+  // WARNA CARD PEMILIH KENDARAAN & CHIP SPESIFIKASI (TAMBAH SERVIS)
   Widget _buildVehicleSelectorCard(List<Vehicle> vehicles, Vehicle? vehicle) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -690,6 +699,7 @@ class _AddServicePageState extends State<AddServicePage> {
     );
   }
 
+  // WARNA TAB MODE (AI REKOMENDASI / SERVIS SELESAI BLOCKCHAIN)
   Widget _buildModeToggle() {
     return Container(
       padding: const EdgeInsets.all(4),
@@ -761,6 +771,7 @@ class _AddServicePageState extends State<AddServicePage> {
     );
   }
 
+  // WARNA FORM AI VEHICLE RECOMMENDATION & TOMBOL ANALISIS AI
   Widget _buildAiRecommendationSection(Vehicle vehicle) {
     final subOptions = AiRecommendationPresets.subOptionsFor(_selectedCategory);
     final result = _recommendationResult;
@@ -1196,6 +1207,7 @@ class _AddServicePageState extends State<AddServicePage> {
     );
   }
 
+  // WARNA CARD ITEM HASIL REKOMENDASI AI (BORDER TERPILIH, BADGE & TOMBOL)
   Widget _buildRecommendationCard(
     VehicleRecommendationItem item,
     int index,
@@ -1563,6 +1575,7 @@ class _AddServicePageState extends State<AddServicePage> {
     );
   }
 
+  // WARNA FORM CATAT SERVIS SELESAI (BLOCKCHAIN) & TOMBOL SIMPAN
   Widget _buildCompletedServiceForm(Vehicle vehicle) {
     final l10n = AppLocalizations.of(context);
     return Container(

@@ -333,7 +333,13 @@ class _ProfilePageState extends State<ProfilePage> {
     final user = _userRepo.currentUser ??
         UserProfile(name: 'Andi Pratama', email: 'andi@email.com', phone: '081234567890');
 
+    // ==========================================
+    // HALAMAN PROFIL - PENGATURAN WARNA
+    // ==========================================
+    // Ganti nilai warna di bawah ini (atau di lib/theme/app_theme.dart)
+    // untuk mengubah warna background, avatar, banner game, card menu, dan tombol logout.
     return Scaffold(
+      // WARNA BACKGROUND HALAMAN PROFIL
       backgroundColor: AppTheme.background,
       body: SafeArea(
         child: ListView(
@@ -341,6 +347,7 @@ class _ProfilePageState extends State<ProfilePage> {
           children: [
             Row(
               children: [
+                // WARNA TEKS JUDUL HALAMAN PROFIL
                 Expanded(
                   child: Text(
                     l10n.profileTitle,
@@ -351,6 +358,7 @@ class _ProfilePageState extends State<ProfilePage> {
                     ),
                   ),
                 ),
+                // WARNA TOMBOL PILIH BAHASA (ID/EN)
                 InkWell(
                   onTap: _showLanguageDialog,
                   borderRadius: BorderRadius.circular(12),
@@ -385,6 +393,7 @@ class _ProfilePageState extends State<ProfilePage> {
             const SizedBox(height: 20),
 
             // Header Profile Card (Mockup Layar 11)
+            // WARNA AVATAR PROFIL, TEKS NAMA & TOMBOL EDIT PROFIL
             Center(
               child: Column(
                 children: [
@@ -443,6 +452,7 @@ class _ProfilePageState extends State<ProfilePage> {
             const SizedBox(height: 28),
 
             // Mini Game 2D Banner (Mockup Layar 10)
+            // WARNA BANNER MINI GAME 2D (GRADIENT BIRU MUDA)
             InkWell(
               onTap: () {
                 Navigator.push(
@@ -503,6 +513,7 @@ class _ProfilePageState extends State<ProfilePage> {
             const SizedBox(height: 20),
 
             // Menu List Vertikal (Mockup Layar 11)
+            // WARNA CARD MENU LIST PROFIL
             Container(
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -584,6 +595,7 @@ class _ProfilePageState extends State<ProfilePage> {
             const SizedBox(height: 24),
 
             // Logout Button
+            // WARNA TOMBOL LOGOUT / KELUAR AKUN
             SizedBox(
               width: double.infinity,
               height: 50,

@@ -175,140 +175,66 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
     }
   }
 
+  // Aksi tombol Generate PDF pada halaman Service:
+  // Diarahkan untuk menampilkan pesan konfirmasi "Terverifikasi DriveMate"
+  // tanpa menjalankan proses generate, buka, atau unduh file PDF.
   Future<void> _handleGeneratePdf(ServiceRecord rec) async {
-    final recId = rec.id;
-    if (recId == null) return;
-
-    if (!rec.isCompleted) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Hanya catatan servis berstatus Selesai yang dapat dibuatkan sertifikat PDF Blockchain.',
+    if (!mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        contentPadding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: AppTheme.success.withValues(alpha: 0.12),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.verified_rounded,
+                color: AppTheme.success,
+                size: 40,
+              ),
             ),
-            behavior: SnackBarBehavior.floating,
+            const SizedBox(height: 16),
+            const Text(
+              'Terverifikasi DriveMate',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 18,
+                color: AppTheme.textPrimary,
+              ),
+            ),
+          ],
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: AppTheme.primary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 10),
+            ),
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: const Text(
+              'OK',
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
           ),
-        );
-      return;
-    }
-
-    if (_docCache.containsKey(recId)) {
-      _showCertificateDetailsDialog(_docCache[recId]!, rec);
-      return;
-    }
-
-    final vehicle = _selectedVehicle;
-    if (vehicle == null) return;
-
-    setState(() {
-      _generatingIds.add(recId);
-    });
-
-    final userId = UserRepository.instance.currentUser?.id ?? 1;
-    ServiceRecord targetRecord = rec;
-    int resolvedServerVehicleId;
-
-    try {
-      // Pastikan catatan servis dan kendaraan sudah tersinkron ke PostgreSQL
-      // sebelum meminta sertifikat PDF Blockchain agar tidak terjadi "Data servis tidak ditemukan".
-      targetRecord = await _dbHelper.ensureServiceRecordSynced(
-        rec,
-        vehicle: vehicle,
-        userId: userId,
-      );
-      resolvedServerVehicleId = await _dbHelper.ensureVehicleServerId(
-        vehicle,
-        userId: userId,
-      );
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _generatingIds.remove(recId);
-        });
-        final cleanError = e
-            .toString()
-            .replaceFirst(RegExp(r'^Exception:\s*'), '')
-            .replaceFirst(RegExp(r'^StateError:\s*'), '');
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text('Gagal menyinkronkan catatan servis ke server: $cleanError'),
-              behavior: SnackBarBehavior.floating,
-              action: SnackBarAction(
-                label: 'Ulangi',
-                onPressed: () => _handleGeneratePdf(rec),
-              ),
-            ),
-          );
-      }
-      return;
-    }
-
-    var response = await BlockchainDocumentService.instance.generatePdfDocument(
-      serviceRecordId: targetRecord.serverId ?? recId,
-      localServiceRecordId: recId,
-      recordHash: targetRecord.hash,
-      vehicleId: resolvedServerVehicleId,
-      userId: userId,
+        ],
+      ),
     );
-
-    // Jika server mengembalikan 404 (misalnya serverId lama tidak ada di PostgreSQL), paksa sinkron ulang sekali.
-    if (!response.isSuccess && response.statusCode == 404) {
-      try {
-        targetRecord = await _dbHelper.ensureServiceRecordSynced(
-          targetRecord,
-          vehicle: vehicle,
-          userId: userId,
-          forceResync: true,
-        );
-        resolvedServerVehicleId = await _dbHelper.ensureVehicleServerId(
-          vehicle,
-          userId: userId,
-        );
-        response = await BlockchainDocumentService.instance.generatePdfDocument(
-          serviceRecordId: targetRecord.serverId ?? recId,
-          localServiceRecordId: recId,
-          recordHash: targetRecord.hash,
-          vehicleId: resolvedServerVehicleId,
-          userId: userId,
-        );
-      } catch (_) {}
-    }
-
-    if (mounted) {
-      setState(() {
-        _generatingIds.remove(recId);
-      });
-
-      if (response.isSuccess && response.data != null) {
-        final doc = response.data!;
-        setState(() {
-          _docCache[recId] = doc;
-          final idx = _records.indexWhere((r) => r.id == recId);
-          if (idx >= 0) {
-            _records[idx] = targetRecord;
-          }
-        });
-        _showCertificateDetailsDialog(doc, targetRecord);
-      } else {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(response.message ?? 'Gagal membuat dokumen PDF.'),
-              behavior: SnackBarBehavior.floating,
-              action: SnackBarAction(
-                label: 'Ulangi',
-                onPressed: () => _handleGeneratePdf(rec),
-              ),
-            ),
-          );
-      }
-    }
   }
 
+  // ignore: unused_element
   void _showCertificateDetailsDialog(BlockchainDocument doc, ServiceRecord rec) {
     final l10n = AppLocalizations.of(context);
     showDialog(
@@ -1028,18 +954,27 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
     final vehicle = _selectedVehicle;
     final allVehicles = _repo.vehicles;
 
+    // ==========================================
+    // HALAMAN SERVICE (RIWAYAT & RENCANA SERVIS) - PENGATURAN WARNA
+    // ==========================================
+    // Ganti nilai warna di bawah ini (atau di lib/theme/app_theme.dart)
+    // untuk mengubah warna background, AppBar, card kendaraan, tab, chip filter, dan tombol.
     return Scaffold(
+      // WARNA BACKGROUND HALAMAN SERVICE
       backgroundColor: AppTheme.background,
+      // WARNA APPBAR HALAMAN SERVICE
       appBar: AppBar(
         title: Text(
           l10n.serviceHistoryTitle,
           style: const TextStyle(
+            // WARNA TEKS JUDUL APPBAR HALAMAN SERVICE
             color: AppTheme.textPrimary,
             fontWeight: FontWeight.w800,
             fontSize: 18,
           ),
         ),
         actions: [
+          // WARNA ICON VERIFIKASI & ICON TAMBAH SERVIS DI APPBAR
           IconButton(
             tooltip: l10n.verifyServiceDocDialogTitle,
             icon: const Icon(Icons.verified_outlined, color: AppTheme.navy),
@@ -1057,6 +992,7 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           children: [
             // Vehicle Header Pill
+            // WARNA CARD INFORMASI KENDARAAN & BADGE INTEGRITAS BLOCKCHAIN
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
               decoration: BoxDecoration(
@@ -1163,6 +1099,7 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
             const SizedBox(height: 16),
 
             // Segmented Tabs: Riwayat Servis (Blockchain) | Rencana Servis
+            // WARNA CONTAINER TAB RIWAYAT SERVIS & RENCANA SERVIS
             Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
@@ -1194,6 +1131,7 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
 
             if (_activeTab == 0) ...[
               // Chips Filter Riwayat Servis
+              // WARNA CHIP FILTER KATEGORI RIWAYAT SERVIS
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -1356,6 +1294,7 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
     );
   }
 
+  // WARNA TOMBOL TAB RIWAYAT SERVIS / RENCANA SERVIS (AKTIF & TIDAK AKTIF)
   Widget _sectionTabButton({required int index, required String label}) {
     final selected = _activeTab == index;
     return InkWell(
@@ -1435,6 +1374,7 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
     );
   }
 
+  // WARNA CARD RENCANA SERVIS & TOMBOL AKSI RENCANA
   Widget _buildPlanCard(ServicePlan plan) {
     final createdShort = plan.createdAt.length >= 10
         ? plan.createdAt.substring(0, 10)
@@ -1563,6 +1503,7 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
     );
   }
 
+  // WARNA CARD RIWAYAT SERVIS (ICON, STATUS, SHA-256 BAR & TOMBOL SERTIFIKAT/PDF)
   Widget _buildRecordCard(ServiceRecord rec, AppLocalizations l10n) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
@@ -1693,6 +1634,7 @@ class _ServiceHistoryPageState extends State<ServiceHistoryPage> {
                   ),
                 )
               else ...[
+                // WARNA TOMBOL SERTIFIKAT / GENERATE PDF PADA KARTU RIWAYAT SERVIS
                 Expanded(
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(

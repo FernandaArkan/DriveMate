@@ -84,12 +84,20 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
       ActivityCategory.reminder,
     ];
 
+    // ==========================================
+    // HALAMAN RIWAYAT AKTIVITAS - PENGATURAN WARNA
+    // ==========================================
+    // Ganti nilai warna di bawah ini (atau di lib/theme/app_theme.dart)
+    // untuk mengubah warna background, AppBar, chip filter, dan card aktivitas.
     return Scaffold(
+      // WARNA BACKGROUND HALAMAN RIWAYAT AKTIVITAS
       backgroundColor: AppTheme.background,
+      // WARNA APPBAR HALAMAN RIWAYAT AKTIVITAS
       appBar: AppBar(
         title: Text(
           l10n.activityHistoryTitle,
           style: const TextStyle(
+            // WARNA TEKS JUDUL APPBAR RIWAYAT AKTIVITAS
             color: AppTheme.textPrimary,
             fontWeight: FontWeight.w800,
             fontSize: 18,
@@ -103,6 +111,7 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
             children: [
               // Filter Chips
+              // WARNA CHIP FILTER KATEGORI AKTIVITAS
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -178,6 +187,7 @@ class _ActivityHistoryPageState extends State<ActivityHistoryPage> {
                 )
               else
                 ..._filteredActivities.map((act) {
+                  // WARNA CARD ITEM RIWAYAT AKTIVITAS (BACKGROUND, BORDER, ICON)
                   return Container(
                     margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.all(15),

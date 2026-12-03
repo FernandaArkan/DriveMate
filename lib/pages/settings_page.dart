@@ -517,12 +517,20 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
+    // ==========================================
+    // HALAMAN PENGATURAN - PENGATURAN WARNA
+    // ==========================================
+    // Ganti nilai warna di bawah ini (atau di lib/theme/app_theme.dart)
+    // untuk mengubah warna background, AppBar, card pengaturan, switch, dan tombol.
     return Scaffold(
+      // WARNA BACKGROUND HALAMAN PENGATURAN
       backgroundColor: AppTheme.background,
+      // WARNA APPBAR HALAMAN PENGATURAN
       appBar: AppBar(
         title: Text(
           l10n.settingsTitle,
           style: const TextStyle(
+            // WARNA TEKS JUDUL APPBAR PENGATURAN
             color: AppTheme.textPrimary,
             fontWeight: FontWeight.w800,
             fontSize: 18,
@@ -539,6 +547,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 ),
                 children: [
                   // SECTION 1: NOTIFIKASI & PENGINGAT
+                  // WARNA CARD PENGATURAN NOTIFIKASI & SWITCH AKTIF
                   _buildSectionTitle(l10n.sectionNotifications),
                   Material(
                     color: Colors.white,
@@ -657,6 +666,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   const SizedBox(height: 22),
 
                   // SECTION 2: PREFERENSI APLIKASI
+                  // WARNA CARD PREFERENSI APLIKASI (BAHASA, MATA UANG, ZONA WAKTU, JARAK)
                   _buildSectionTitle(l10n.sectionPreferences),
                   Material(
                     color: Colors.white,
@@ -876,6 +886,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   const SizedBox(height: 22),
 
                   // SECTION 3: KEAMANAN & AUTENTIKASI
+                  // WARNA CARD KEAMANAN (BIOMETRIK & KUNCI PIN)
                   _buildSectionTitle(l10n.sectionSecurity),
                   Material(
                     color: Colors.white,
@@ -1051,6 +1062,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   const SizedBox(height: 22),
 
                   // SECTION 4: SINKRONISASI SERVER & KONEKSI
+                  // WARNA CARD SINKRONISASI SERVER & TOMBOL SYNC SEKARANG
                   _buildSectionTitle(l10n.sectionSync),
                   Material(
                     color: Colors.white,

@@ -60,8 +60,14 @@ class _SplashPageState extends State<SplashPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
+    // ==========================================
+    // HALAMAN SPLASH - PENGATURAN WARNA
+    // ==========================================
+    // Ganti nilai warna di bawah ini untuk mengubah tampilan warna halaman splash.
     return Scaffold(
       body: Container(
+        // WARNA BACKGROUND GRADIENT HALAMAN SPLASH
+        // Ubah daftar Color(0xFF...) di dalam colors untuk mengganti warna latar belakang.
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
@@ -94,6 +100,7 @@ class _SplashPageState extends State<SplashPage> {
                 bottom: 100,
                 child: Container(
                   height: 170,
+                  // WARNA GRADIENT BAYANGAN BAWAH HALAMAN SPLASH
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
@@ -114,6 +121,7 @@ class _SplashPageState extends State<SplashPage> {
                 child: Column(
                   children: [
                     const Spacer(flex: 2),
+                    // WARNA LINGKARAN LOGO SPLASH (BACKGROUND, BORDER, SHADOW)
                     Container(
                       width: 100,
                       height: 100,
@@ -131,6 +139,7 @@ class _SplashPageState extends State<SplashPage> {
                           ),
                         ],
                       ),
+                      // WARNA ICON LOGO UTAMA HALAMAN SPLASH
                       child: const Icon(
                         Icons.directions_car_filled_rounded,
                         color: AppTheme.cyan,
@@ -138,6 +147,7 @@ class _SplashPageState extends State<SplashPage> {
                       ),
                     ),
                     const SizedBox(height: 22),
+                    // WARNA TEKS JUDUL APLIKASI (DRIVEMATE)
                     const Text(
                       'DriveMate',
                       style: TextStyle(
@@ -148,6 +158,7 @@ class _SplashPageState extends State<SplashPage> {
                       ),
                     ),
                     const SizedBox(height: 8),
+                    // WARNA TEKS SUBJUDUL HALAMAN SPLASH
                     const Text(
                       'Your Vehicle, Our Priority',
                       style: TextStyle(
@@ -157,12 +168,14 @@ class _SplashPageState extends State<SplashPage> {
                       ),
                     ),
                     const Spacer(flex: 3),
+                    // WARNA ICON MOBIL BESAR HALAMAN SPLASH
                     const Icon(
                       Icons.directions_car_rounded,
                       color: Color(0xFF80C8FF),
                       size: 100,
                     ),
                     const SizedBox(height: 16),
+                    // WARNA TEKS TAGLINE HALAMAN SPLASH
                     Text(
                       l10n.splashTagline,
                       textAlign: TextAlign.center,
@@ -173,6 +186,7 @@ class _SplashPageState extends State<SplashPage> {
                       ),
                     ),
                     const SizedBox(height: 32),
+                    // WARNA TOMBOL UTAMA (MULAI / GET STARTED)
                     SizedBox(
                       width: double.infinity,
                       height: 54,
@@ -205,6 +219,7 @@ class _SplashPageState extends State<SplashPage> {
     );
   }
 
+  // WARNA EFEK GLOW DEKORATIF HALAMAN SPLASH
   Widget _glow(double size) {
     return Container(
       width: size,

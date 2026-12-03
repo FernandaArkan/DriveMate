@@ -168,12 +168,20 @@ class _FeedbackPageState extends State<FeedbackPage> {
     final l10n = AppLocalizations.of(context);
     final feedbacks = _feedbackService.feedbacks;
 
+    // ==========================================
+    // HALAMAN MASUKAN (KESAN & PESAN) - PENGATURAN WARNA
+    // ==========================================
+    // Ganti nilai warna di bawah ini (atau di lib/theme/app_theme.dart)
+    // untuk mengubah warna background, AppBar, banner info, form, rating, dan card riwayat.
     return Scaffold(
+      // WARNA BACKGROUND HALAMAN MASUKAN
       backgroundColor: AppTheme.background,
+      // WARNA APPBAR HALAMAN MASUKAN
       appBar: AppBar(
         title: Text(
           l10n.feedbackTitle,
           style: const TextStyle(
+            // WARNA TEKS JUDUL APPBAR MASUKAN
             color: AppTheme.textPrimary,
             fontWeight: FontWeight.w800,
             fontSize: 18,
@@ -188,6 +196,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
           ),
           children: [
             // Banner informasi
+            // WARNA BANNER INFORMASI MASUKAN (GRADIENT BIRU)
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
@@ -290,6 +299,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
             const SizedBox(height: 18),
 
             // Form kesan dan pesan
+            // WARNA CARD FORM KESAN & PESAN
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
@@ -315,6 +325,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
                     const SizedBox(height: 8),
 
                     // Rating bintang
+                    // WARNA ICON BINTANG RATING MASUKAN
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: List.generate(5, (index) {
@@ -473,6 +484,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
 
                     const SizedBox(height: 20),
 
+                    // WARNA TOMBOL UTAMA KIRIM MASUKAN
                     SizedBox(
                       width: double.infinity,
                       height: 48,
@@ -597,6 +609,7 @@ class _FeedbackPageState extends State<FeedbackPage> {
                   'dd MMM yyyy, HH:mm',
                 ).format(item.createdAt);
 
+                // WARNA CARD RIWAYAT MASUKAN TERSIMPAN
                 return Container(
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(16),

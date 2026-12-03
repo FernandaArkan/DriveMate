@@ -184,7 +184,12 @@ class _VehicleFormDialogState extends State<VehicleFormDialog> {
     final l10n = AppLocalizations.of(context);
     final isEditing = widget.vehicle != null;
 
+    // ==========================================
+    // DIALOG FORM TAMBAH/EDIT KENDARAAN - PENGATURAN WARNA
+    // ==========================================
+    // Ganti warna dialog, icon, teks judul, dan tombol simpan kendaraan di bawah ini.
     return Dialog(
+      // WARNA BACKGROUND DIALOG FORM KENDARAAN
       backgroundColor: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(24),

@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
 
+// ==========================================
+// WIDGET SECTION HEADER - PENGATURAN WARNA
+// ==========================================
+// Digunakan pada judul bagian (Akses Cepat, Pengingat, Ringkasan Kendaraan) di HomePage.
 class SectionHeader extends StatelessWidget {
   const SectionHeader({
     super.key,

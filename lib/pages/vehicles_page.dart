@@ -352,7 +352,13 @@ class _VehiclesPageState extends State<VehiclesPage> {
     final active = _activeVehicle;
     final allVehicles = _filteredVehicles;
 
+    // ==========================================
+    // HALAMAN KENDARAAN - PENGATURAN WARNA
+    // ==========================================
+    // Ganti nilai warna di bawah ini (atau di lib/theme/app_theme.dart)
+    // untuk mengubah warna background, tombol, kolom pencarian, card, dan menu kendaraan.
     return Scaffold(
+      // WARNA BACKGROUND HALAMAN KENDARAAN
       backgroundColor: AppTheme.background,
       body: SafeArea(
         child: ListView(
@@ -362,6 +368,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
+                // WARNA TEKS JUDUL HALAMAN KENDARAAN
                 Text(
                   l10n.vehiclesTitle,
                   style: const TextStyle(
@@ -370,6 +377,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
                     color: AppTheme.textPrimary,
                   ),
                 ),
+                // WARNA TOMBOL UTAMA TAMBAH KENDARAAN
                 FilledButton.icon(
                   onPressed: () => _openForm(),
                   icon: const Icon(Icons.add, size: 16),
@@ -393,6 +401,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
             const SizedBox(height: 18),
 
             // PENCARIAN KENDARAAN
+            // WARNA KOLOM PENCARIAN KENDARAAN (BACKGROUND FILL, HINT & ICON)
             TextField(
               onChanged: (val) => setState(() => _searchQuery = val),
               decoration: InputDecoration(
@@ -417,6 +426,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
               _buildEmptyState(l10n)
             else ...[
               // KARTU KENDARAAN AKTIF (PERSIS MOCKUP LAYAR 4)
+              // WARNA CARD INFORMASI KENDARAAN AKTIF (BACKGROUND, BORDER, SHADOW)
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
@@ -516,6 +526,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
               const SizedBox(height: 16),
 
               // PILIH KENDARAAN (JIKA ADA LEBIH DARI 1)
+              // WARNA CHIP PILIHAN KENDARAAN
               if (allVehicles.length > 1) ...[
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -550,6 +561,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
               ],
 
               // MENU LIST KENDARAAN (PERSIS MOCKUP LAYAR 4)
+              // WARNA CARD MENU LIST KENDARAAN & PEMBATAS (DIVIDER)
               Container(
                 decoration: BoxDecoration(
                   color: Colors.white,
@@ -613,6 +625,7 @@ class _VehiclesPageState extends State<VehiclesPage> {
     );
   }
 
+  // WARNA ITEM MENU KENDARAAN (ICON, TEKS & PANAH)
   Widget _buildMenuItem({
     required IconData icon,
     required String title,

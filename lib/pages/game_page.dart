@@ -127,8 +127,15 @@ class _GamePageState extends State<GamePage> with SingleTickerProviderStateMixin
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
+    // ==========================================
+    // HALAMAN MINI GAME 2D - PENGATURAN WARNA
+    // ==========================================
+    // Ganti nilai warna di bawah ini untuk mengubah warna langit,
+    // AppBar, mobil pemain, rintangan, jalan aspal, rumput, dan dialog Game Over.
     return Scaffold(
+      // WARNA BACKGROUND LANGIT HALAMAN GAME
       backgroundColor: const Color(0xFF63B4F6),
+      // WARNA APPBAR HALAMAN GAME (TRANSPARAN & TEKS/ICON PUTIH)
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -231,6 +238,7 @@ class _GamePageState extends State<GamePage> with SingleTickerProviderStateMixin
                     ),
 
                     // Mobil Pemain (Player)
+                    // WARNA MOBIL PEMAIN MINI GAME
                     Positioned(
                       left: 60,
                       bottom: 110 + _playerY,
@@ -257,6 +265,7 @@ class _GamePageState extends State<GamePage> with SingleTickerProviderStateMixin
                     ),
 
                     // Obstacle Rintangan (Cone Lalu Lintas)
+                    // WARNA RINTANGAN / OBSTACLE MINI GAME
                     Positioned(
                       left: _obstacleX,
                       bottom: 110,
@@ -290,6 +299,7 @@ class _GamePageState extends State<GamePage> with SingleTickerProviderStateMixin
                       child: Column(
                         children: [
                           // Jalan Aspal Abu-abu
+                          // WARNA JALAN ASPAL & GARIS MARKA GAME
                           Container(
                             height: 60,
                             color: const Color(0xFF37474F),
@@ -307,6 +317,7 @@ class _GamePageState extends State<GamePage> with SingleTickerProviderStateMixin
                             ),
                           ),
                           // Tanah & Rumput
+                          // WARNA RUMPUT & INSTRUKSI TAP GAME
                           Expanded(
                             child: Container(
                               color: const Color(0xFF689F38),
@@ -388,6 +399,7 @@ class _GamePageState extends State<GamePage> with SingleTickerProviderStateMixin
   }
 }
 
+// WARNA SILUET GEDUNG & AWAN LATAR BELAKANG GAME
 class _GameBackgroundPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {

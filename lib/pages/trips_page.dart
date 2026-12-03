@@ -1054,7 +1054,13 @@ out center tags;
 
   @override
   Widget build(BuildContext context) {
+    // ==========================================
+    // HALAMAN PERJALANAN (PETA & NAVIGASI) - PENGATURAN WARNA
+    // ==========================================
+    // Ganti nilai warna di bawah ini (atau di lib/theme/app_theme.dart)
+    // untuk mengubah warna background, pencarian, peta, marker, card tujuan, dan tombol.
     return Scaffold(
+      // WARNA BACKGROUND HALAMAN PERJALANAN
       backgroundColor: AppTheme.background,
       body: SafeArea(
         child: Column(
@@ -1068,6 +1074,7 @@ out center tags;
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
+                      // WARNA TEKS JUDUL HALAMAN PERJALANAN
                       const Text(
                         'Perjalanan',
                         style: TextStyle(
@@ -1076,6 +1083,7 @@ out center tags;
                           color: AppTheme.textPrimary,
                         ),
                       ),
+                      // WARNA ICON TOMBOL PANEL SENSOR KENDARAAN
                       IconButton.filledTonal(
                         tooltip: 'Sensor Kendaraan',
                         icon: Icon(
@@ -1089,6 +1097,7 @@ out center tags;
                     ],
                   ),
                   const SizedBox(height: 10),
+                  // WARNA KOLOM PENCARIAN LOKASI (BENGKEL / SPBU)
                   TextField(
                     controller: _searchController,
                     textInputAction: TextInputAction.search,
@@ -1245,6 +1254,7 @@ out center tags;
             Expanded(
               child: Stack(
                 children: [
+                  // WARNA CONTAINER & BORDER PETA OPENSTREETMAP
                   Container(
                     margin: const EdgeInsets.symmetric(horizontal: 20),
                     decoration: BoxDecoration(
@@ -1355,6 +1365,7 @@ out center tags;
                   ),
 
                   // Status GPS Tag
+                  // WARNA BADGE STATUS GPS (AKTIF / MENUNGGU)
                   Positioned(
                     top: 16,
                     left: 36,
@@ -1419,6 +1430,7 @@ out center tags;
                   ),
 
                   // Card Tujuan & Tombol Navigasi
+                  // WARNA CARD TUJUAN & TOMBOL UTAMA NAVIGASI RUTE
                   Positioned(
                     left: 36,
                     right: 36,
@@ -1551,6 +1563,7 @@ out center tags;
     );
   }
 
+  // WARNA PANEL MONITORING SENSOR KENDARAAN
   Widget _buildSensorPanel() {
     return ValueListenableBuilder<SensorData>(
       valueListenable: _sensorService.sensorNotifier,
@@ -1650,6 +1663,7 @@ out center tags;
     );
   }
 
+  // WARNA TOMBOL PINTASAN BAWAH (BENGKEL, SPBU, CUACA, LALU LINTAS)
   Widget _poiButton({
     required IconData icon,
     required String label,

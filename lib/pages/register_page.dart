@@ -71,6 +71,7 @@ class _RegisterPageState extends State<RegisterPage> {
     }
   }
 
+  // WARNA INPUT FIELD HALAMAN REGISTER (HINT, ICON, FILL, BORDER, ERROR)
   InputDecoration _inputDecoration({
     required String hint,
     required IconData icon,
@@ -121,8 +122,14 @@ class _RegisterPageState extends State<RegisterPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
 
+    // ==========================================
+    // HALAMAN REGISTER (DAFTAR AKUN) - PENGATURAN WARNA
+    // ==========================================
+    // Ganti nilai warna di bawah ini untuk mengubah
+    // warna background, teks, dan tombol halaman pendaftaran.
     return Scaffold(
       body: Container(
+        // WARNA BACKGROUND GRADIENT HALAMAN REGISTER
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
@@ -145,6 +152,7 @@ class _RegisterPageState extends State<RegisterPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // WARNA ICON TOMBOL KEMBALI
                   IconButton(
                     onPressed: () => Navigator.pop(context),
                     icon: const Icon(
@@ -153,6 +161,7 @@ class _RegisterPageState extends State<RegisterPage> {
                     ),
                   ),
                   const SizedBox(height: 18),
+                  // WARNA TEKS JUDUL HALAMAN REGISTER
                   Text(
                     l10n.registerHeading,
                     style: const TextStyle(
@@ -162,6 +171,7 @@ class _RegisterPageState extends State<RegisterPage> {
                     ),
                   ),
                   const SizedBox(height: 6),
+                  // WARNA TEKS SUBJUDUL HALAMAN REGISTER
                   Text(
                     l10n.registerSubheading,
                     style: const TextStyle(
@@ -327,6 +337,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
                   const SizedBox(height: 26),
 
+                  // WARNA TOMBOL UTAMA HALAMAN REGISTER (DAFTAR)
                   SizedBox(
                     width: double.infinity,
                     height: 52,
@@ -360,6 +371,7 @@ class _RegisterPageState extends State<RegisterPage> {
 
                   const SizedBox(height: 22),
 
+                  // WARNA TEKS & LINK KEMBALI KE LOGIN
                   Center(
                     child: Wrap(
                       children: [
